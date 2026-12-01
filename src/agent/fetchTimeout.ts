@@ -26,7 +26,22 @@ export async function fetchWithTimeout(
     else parent.addEventListener("abort", onParentAbort, { once: true });
   }
   try {
-    return await fetchImpl(url, { ...init, signal: controller.signal });
+    const response = await fetchImpl(url, { ...init, signal: controller.signal });
+    // Callers read the whole body, so buffer it here while the deadline is
+    // still armed; a stalled body must time out like a stalled request.
+    if (controller.signal.aborted) throw new DOMException("Aborted", "AbortError");
+    const aborted = new Promise<never>((_resolve, reject) => {
+      controller.signal.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")), {
+        once: true,
+      });
+    });
+    const bodiless = [101, 204, 205, 304].includes(response.status);
+    const buffered = bodiless ? null : await Promise.race([response.arrayBuffer(), aborted]);
+    return new Response(buffered, {
+      status: response.status,
+      statusText: response.statusText,
+      headers: response.headers,
+    });
   } catch (error) {
     if (parent?.aborted) throw error;
     if (error instanceof Error && error.name === "AbortError") {
