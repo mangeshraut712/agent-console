@@ -29,8 +29,9 @@ export function scoreInvestigation(observation: EvalObservation): EvalReport | n
   );
   const toolSet = new Set(observation.toolNames);
   const missingTools = incident.requiredTools.filter((name) => !toolSet.has(name));
+  // Tools trim and lowercase service arguments, so the catalog check must too.
   const unknownServices = observation.services.filter(
-    (service) => !(KNOWN_SERVICES as readonly string[]).includes(service),
+    (service) => !(KNOWN_SERVICES as readonly string[]).includes(service.trim().toLowerCase()),
   );
   const action = observation.verdict?.recommended_action?.trim() ?? "";
   const matchedKeyword = incident.causeKeywords.find((keyword) => causeText.includes(keyword));
