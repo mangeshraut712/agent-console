@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import { DeskAgentManager } from "../deskAgent";
 import type { ServerMessage } from "../types";
 import type { WsEvent } from "../websocketManager";
@@ -178,6 +178,38 @@ describe("DeskAgentManager", () => {
       code: "DESK_FAILED",
       message: "network down",
     });
+  });
+
+  test("a stale ack timer from an aborted turn does not drop the next turn's TOOL_ACK", async () => {
+    vi.useFakeTimers();
+    try {
+      delete process.env.NEXT_PUBLIC_DEMO_MODE;
+      const body = [
+        JSON.stringify({
+          type: "TOOL_CALL",
+          seq: 1,
+          call_id: "tc_1",
+          tool_name: "search_logs",
+          args: { service: "order-events", query: "poison" },
+          stream_id: "s1",
+        }),
+        JSON.stringify({ type: "STREAM_END", seq: 2, stream_id: "s1" }),
+      ].join("\n");
+      globalThis.fetch = (async () => new Response(body)) as typeof fetch;
+      const agent = new DeskAgentManager();
+      const events: WsEvent[] = [];
+      agent.setHandler((event) => events.push(event));
+      agent.connect();
+      agent.send({ type: "USER_MESSAGE", content: "incident:queue-lag\nlag" });
+      await vi.advanceTimersByTimeAsync(3000);
+      agent.send({ type: "USER_MESSAGE", content: "incident:queue-lag\nlag" });
+      await vi.advanceTimersByTimeAsync(3000); // first turn's 5s timer fires at t=5s
+      agent.send({ type: "TOOL_ACK", call_id: "tc_1" });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(messages(events).some((message) => message.type === "STREAM_END")).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test("a failure after frames were emitted continues the sequence and ends the stream", async () => {
