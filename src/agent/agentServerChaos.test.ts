@@ -19,6 +19,7 @@ type InternalAgentServer = {
   startHeartbeat: (ws: WritableSocket) => void;
   stopHeartbeat: () => void;
   waitForAck: (callId: string, deliver: () => Promise<void>) => Promise<void>;
+  handlePong: (echo: string) => void;
   clientLog: Array<{ type: string; verdict?: string }>;
 };
 
@@ -104,6 +105,46 @@ describe("AgentServer chaos delivery barriers", () => {
 
       expect(sent.some((message) => message.type === "PING" && message.challenge === "")).toBe(true);
       expect(internal.clientLog.filter((entry) => entry.type === "PONG_TIMEOUT")).toHaveLength(0);
+    } finally {
+      internal.stopHeartbeat();
+      vi.useRealTimers();
+    }
+  });
+
+  it("does not treat a mismatched PONG echo as the heartbeat reply", async () => {
+    const { internal, sent, ws } = createChaosHarness();
+
+    vi.useFakeTimers();
+    try {
+      internal.startHeartbeat(ws);
+      await vi.advanceTimersByTimeAsync(12_000);
+      const ping = sent.find((message) => message.type === "PING" && message.challenge !== "");
+      const challenge = ping && ping.type === "PING" ? ping.challenge : "";
+      expect(challenge).not.toBe("");
+      internal.handlePong("not-the-challenge");
+      expect(internal.clientLog.some((entry) => entry.verdict === "wrong_challenge")).toBe(true);
+
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(internal.clientLog.filter((entry) => entry.type === "PONG_TIMEOUT").length).toBeGreaterThan(0);
+    } finally {
+      internal.stopHeartbeat();
+      vi.useRealTimers();
+    }
+  });
+
+  it("clears the heartbeat when the PONG echo matches", async () => {
+    const { internal, sent, ws } = createChaosHarness();
+
+    vi.useFakeTimers();
+    try {
+      internal.startHeartbeat(ws);
+      await vi.advanceTimersByTimeAsync(12_000);
+      const ping = sent.find((message) => message.type === "PING" && message.challenge !== "");
+      const challenge = ping && ping.type === "PING" ? ping.challenge : "";
+      internal.handlePong(challenge);
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(internal.clientLog.filter((entry) => entry.type === "PONG_TIMEOUT")).toHaveLength(0);
+      expect(internal.clientLog.some((entry) => entry.type === "PONG" && entry.verdict === "ok")).toBe(true);
     } finally {
       internal.stopHeartbeat();
       vi.useRealTimers();
