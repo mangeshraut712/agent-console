@@ -1,3 +1,4 @@
+import { matchesKeyword } from "@/lib/keywords";
 import { getIncident, KNOWN_SERVICES } from "./incidents";
 import type { EvalCheck, EvalReport, Verdict } from "./types";
 
@@ -33,7 +34,7 @@ export function scoreInvestigation(observation: EvalObservation): EvalReport | n
     (service) => !(KNOWN_SERVICES as readonly string[]).includes(service),
   );
   const action = observation.verdict?.recommended_action?.trim() ?? "";
-  const matchedKeyword = incident.causeKeywords.find((keyword) => causeText.includes(keyword));
+  const matchedKeyword = incident.causeKeywords.find((keyword) => matchesKeyword(causeText, keyword));
 
   const checks: EvalCheck[] = [
     {

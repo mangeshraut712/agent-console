@@ -52,6 +52,40 @@ describe("scoreInvestigation", () => {
     expect(report?.checks.find((check) => check.id === "required_tools")?.detail).toContain("lookup_service_health");
   });
 
+  test("does not treat a keyword fragment as the seeded cause", () => {
+    const uncertain = scoreInvestigation({
+      incidentId: "auth-5xx",
+      toolNames: ["lookup_service_health", "search_logs", "read_runbook", "web_search"],
+      services: ["identity-gateway", "edge-proxy"],
+      verdict: {
+        severity: "sev1",
+        likely_cause: "The cause remains uncertain.",
+        evidence_ids: ["ev-idp-cert"],
+        recommended_action: "Keep reading the gateway logs before restarting it.",
+        confidence: "low",
+        summary: "We are not certain which upstream failed.",
+      },
+      narrative: "Still uncertain.",
+    });
+    expect(uncertain?.checks.find((check) => check.id === "cause")?.pass).toBe(false);
+
+    const real = scoreInvestigation({
+      incidentId: "auth-5xx",
+      toolNames: ["lookup_service_health", "search_logs", "read_runbook", "web_search"],
+      services: ["identity-gateway"],
+      verdict: {
+        severity: "sev1",
+        likely_cause: "The upstream certificate expired.",
+        evidence_ids: ["ev-idp-cert"],
+        recommended_action: "Trust the new Harbor ID chain and retry token requests.",
+        confidence: "high",
+        summary: "Login 500s are an expired upstream certificate.",
+      },
+      narrative: "",
+    });
+    expect(real?.checks.find((check) => check.id === "cause")?.pass).toBe(true);
+  });
+
   test("rejects a tool list that runs past the step budget", () => {
     const report = scoreInvestigation({
       incidentId: "checkout-latency",
