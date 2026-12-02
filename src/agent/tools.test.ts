@@ -31,6 +31,10 @@ describe("incident tools", () => {
     expect(missed.matches).toEqual([]);
     expect(missed.hint).toContain("pool");
     expect((await executeTool("read_runbook", {}, context())).error).toBe("symptom is required");
+    const flagged = await executeTool("read_runbook", { symptom: "flag the deploy" }, context());
+    expect(flagged.error).toBe("No runbook section matched.");
+    const lag = await executeTool("read_runbook", { symptom: "queue lag" }, context());
+    expect(lag.id).toBe("rb-queue-lag");
     const unmatched = await executeTool("read_runbook", { symptom: "purple widgets" }, context());
     expect(unmatched.error).toBe("No runbook section matched.");
     expect(unmatched.available).toEqual(expect.arrayContaining(["Checkout latency", "Consumer lag"]));
