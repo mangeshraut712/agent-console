@@ -94,8 +94,9 @@ describe("DeskAgentManager", () => {
     live.send({ type: "USER_MESSAGE", content: "incident:auth-5xx\nmode:live\nLogin is failing" });
     await settle(liveEvents);
     const error = messages(liveEvents).find((message) => message.type === "ERROR");
-    expect(error && error.type === "ERROR" ? error.code : "").toBe("MISSING_NEBIUS_API_KEY");
+    expect(error && error.type === "ERROR" ? error.code : "").toBe("STATIC_DEMO");
     expect(error && error.type === "ERROR" ? error.message : "").toContain("static demo");
+    expect(error && error.type === "ERROR" ? error.message : "").toContain("SARVAM_API_KEY");
     expect(messages(liveEvents).at(-1)?.type).toBe("STREAM_END");
     expect(calls).toBe(0);
   });
