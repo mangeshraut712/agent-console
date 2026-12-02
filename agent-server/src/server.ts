@@ -552,8 +552,18 @@ export class AgentServer {
       this.pendingPing = { challenge, sentAt: Date.now() };
       // Set a timeout for the PONG
       this.pongTimeoutHandle = setTimeout(() => {
-        if (this.pendingPing && this.pendingPing.challenge === challenge) {
-          // PONG was not received in time — will be caught on next heartbeat tick
+        if (!this.pendingPing || this.pendingPing.challenge !== challenge) return;
+        this.missedPongs++;
+        this.logClient("PONG_TIMEOUT", {
+          challenge,
+          missed_count: this.missedPongs,
+        }, "violation");
+        this.pendingPing = null;
+        if (this.missedPongs >= 3) {
+          console.log("[agent-server] 3 missed PONGs — terminating connection");
+          this.logClient("CONNECTION_TERMINATED", { reason: "missed_pongs" }, "violation");
+          ws.terminate();
+          this.stopHeartbeat();
         }
       }, this.PONG_TIMEOUT_MS);
     }, this.HEARTBEAT_INTERVAL_MS);
