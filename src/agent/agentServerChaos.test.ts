@@ -111,6 +111,24 @@ describe("AgentServer chaos delivery barriers", () => {
     }
   });
 
+  it("records a PONG timeout when the 3s deadline passes", async () => {
+    const { internal, sent, ws } = createChaosHarness();
+
+    vi.useFakeTimers();
+    try {
+      internal.startHeartbeat(ws);
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(sent.some((message) => message.type === "PING" && message.challenge !== "")).toBe(true);
+      expect(internal.clientLog.filter((entry) => entry.type === "PONG_TIMEOUT")).toHaveLength(0);
+
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(internal.clientLog.filter((entry) => entry.type === "PONG_TIMEOUT")).toHaveLength(1);
+    } finally {
+      internal.stopHeartbeat();
+      vi.useRealTimers();
+    }
+  });
+
   it("does not treat a mismatched PONG echo as the heartbeat reply", async () => {
     const { internal, sent, ws } = createChaosHarness();
 
