@@ -50,6 +50,29 @@ describe("investigation request guard", () => {
       body: "{}",
     });
     expect(rejectInvestigationRequest(loopback, "{}")).toBeNull();
+
+    // Node reports URL.hostname as "[::1]", so the bare "::1" loopback entry never matched.
+    const ipv6 = new Request("http://localhost:3000/api/investigate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Host: "localhost:3000",
+        Origin: "http://[::1]:3000",
+      },
+      body: "{}",
+    });
+    expect(rejectInvestigationRequest(ipv6, "{}")).toBeNull();
+
+    const ipv6OtherPort = new Request("http://localhost:4000/api/investigate", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Host: "localhost:4000",
+        Origin: "http://[::1]:3000",
+      },
+      body: "{}",
+    });
+    expect(rejectInvestigationRequest(ipv6OtherPort, "{}")?.status).toBe(403);
   });
 
   test("rejects oversized bodies and contents", () => {

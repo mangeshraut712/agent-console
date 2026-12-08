@@ -81,7 +81,8 @@ export function rejectInvestigationContent(content: string): RequestRejection | 
   return null;
 }
 
-const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1"]);
+// URL.hostname keeps IPv6 literals bracketed, so the loopback entry is "[::1]".
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"]);
 
 function sameOrigin(origin: string, request: Request): boolean {
   let originUrl: URL;

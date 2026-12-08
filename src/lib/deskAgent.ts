@@ -132,8 +132,8 @@ export class DeskAgentManager {
       this.pushMessage(
         encoder.encode({
           kind: "error",
-          code: "MISSING_NEBIUS_API_KEY",
-          message: `This static demo only plays the recorded trace. ${REPLAY_DISCLAIMER} Run the Next.js server with NEBIUS_API_KEY to call Nemotron.`,
+          code: "STATIC_DEMO",
+          message: `This static demo only plays the recorded trace. ${REPLAY_DISCLAIMER} Run the Next.js server and set SARVAM_API_KEY to call Sarvam AI.`,
         })[0]!,
       );
       this.pushMessage(encoder.end());

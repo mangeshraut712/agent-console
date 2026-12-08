@@ -297,17 +297,19 @@ export class AgentServer {
 
     const latency = Date.now() - this.pendingPing.sentAt;
 
-    if (echo === this.pendingPing.challenge) {
-      this.logClient("PONG", { echo, latency_ms: latency }, "ok");
-      this.missedPongs = 0;
-    } else {
+    if (echo !== this.pendingPing.challenge) {
+      // A wrong echo is not a reply. Leave the outstanding PING in place so
+      // the heartbeat deadline still records the miss.
       this.logClient("PONG", {
         echo,
         expected: this.pendingPing.challenge,
         latency_ms: latency,
       }, "wrong_challenge");
+      return;
     }
 
+    this.logClient("PONG", { echo, latency_ms: latency }, "ok");
+    this.missedPongs = 0;
     this.pendingPing = null;
     if (this.pongTimeoutHandle) {
       clearTimeout(this.pongTimeoutHandle);
