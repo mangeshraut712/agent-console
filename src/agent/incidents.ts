@@ -390,7 +390,7 @@ export function readRunbook(symptomRaw: unknown): Record<string, unknown> {
   let best: RunbookSection | null = null;
   let bestScore = 0;
   for (const section of RUNBOOKS) {
-    const score = section.keywords.filter((keyword) => symptom.includes(keyword)).length;
+    const score = section.keywords.filter((keyword) => matchesKeyword(symptom, keyword)).length;
     if (score > bestScore) {
       best = section;
       bestScore = score;
