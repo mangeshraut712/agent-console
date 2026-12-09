@@ -47,8 +47,10 @@ error, never replaced by a replay. See [Paytm integration notes](docs/paytm-sarv
 - [Three-minute demo script](docs/demo-script.md) · [Sarvam integration notes](docs/paytm-sarvam.md)
 
 `npm run verify:desk` rehearses all three incidents on desktop and mobile using
-installed Chrome, and never makes a live model request. Set APP_URL and
-EVIDENCE_DIR to check another build. The public Pages demo is static replay;
+installed Chrome, and never makes a live model request. It checks port 3000
+by default, matching `npm run dev`. For the Paytm setup on port 3010, run
+`APP_URL=http://127.0.0.1:3010 npm run verify:desk`. Set `EVIDENCE_DIR` to
+save the verification artifacts elsewhere. The public Pages demo is static replay;
 server-side Sarvam calls require running the app locally or on a server.
 
 ## Setup

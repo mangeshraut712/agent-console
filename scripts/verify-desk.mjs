@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-const url = process.env.APP_URL || 'http://127.0.0.1:3010';
+const url = process.env.APP_URL || 'http://127.0.0.1:3000';
 const output = path.resolve(process.env.EVIDENCE_DIR || '../hackathon-kit/evidence');
 await fs.mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome', headless: true });
