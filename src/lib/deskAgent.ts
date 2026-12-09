@@ -215,14 +215,16 @@ export class DeskAgentManager {
 
   private waitForAck(callId: string): Promise<void> {
     return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        this.pendingAcks.delete(callId);
-        resolve();
-      }, ACK_TIMEOUT_MS);
-      this.pendingAcks.set(callId, () => {
+      const onAck = () => {
         clearTimeout(timer);
         resolve();
-      });
+      };
+      const timer = setTimeout(() => {
+        // A replayed turn reuses the same call_id; only drop our own entry.
+        if (this.pendingAcks.get(callId) === onAck) this.pendingAcks.delete(callId);
+        resolve();
+      }, ACK_TIMEOUT_MS);
+      this.pendingAcks.set(callId, onAck);
     });
   }
 
