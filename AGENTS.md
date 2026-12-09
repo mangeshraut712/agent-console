@@ -19,7 +19,7 @@ touching ordering, reconnection, or rendering code.
 
 ## Setup
 
-Node.js 20+, npm 10+.
+Node.js 24 and npm 10+ (matching CI and Docker).
 
 ```bash
 npm run setup              # installs root + agent-server, builds the mock backend

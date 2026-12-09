@@ -53,7 +53,7 @@ server-side Sarvam calls require running the app locally or on a server.
 
 ## Setup
 
-Node.js 20+ and npm 10+.
+Use Node.js 24 and npm 10+ for local development, matching CI and Docker.
 
 ```bash
 npm run setup
