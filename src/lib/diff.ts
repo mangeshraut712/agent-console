@@ -173,7 +173,8 @@ export const LARGE_CONTEXT_BYTES = 100_000;
 
 export function estimateJsonBytes(val: unknown): number {
   try {
-    return JSON.stringify(val).length;
+    const json = JSON.stringify(val);
+    return json === undefined ? Number.MAX_SAFE_INTEGER : new TextEncoder().encode(json).byteLength;
   } catch {
     return Number.MAX_SAFE_INTEGER;
   }
