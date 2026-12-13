@@ -3,6 +3,14 @@ import { fetchWithTimeout, UpstreamTimeoutError } from "./fetchTimeout";
 import { createSarvamCompletion } from "./sarvam";
 
 describe("fetchWithTimeout", () => {
+  test.each([204, 205, 304])("preserves a null body for status %i", async (status) => {
+    const result = await fetchWithTimeout(
+      async () => new Response(null, { status }), "https://example.com/v1", {}, 500,
+    );
+    expect(result.status).toBe(status);
+    expect(result.body).toBeNull();
+  });
+
   test("turns a hung fetch into a timeout error", async () => {
     const fetchImpl: typeof fetch = (_input, init) =>
       new Promise((_resolve, reject) => {

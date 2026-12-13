@@ -35,7 +35,7 @@ export async function fetchWithTimeout(
         once: true,
       });
     });
-    const bodiless = [101, 204, 205, 304].includes(response.status);
+    const bodiless = [204, 205, 304].includes(response.status);
     const buffered = bodiless ? null : await Promise.race([response.arrayBuffer(), aborted]);
     return new Response(buffered, {
       status: response.status,
