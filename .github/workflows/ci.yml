@@ -11,7 +11,8 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # The locked Playwright release supports this browser dependency image.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
 
