@@ -112,6 +112,13 @@ export class WebSocketManager {
     return this.ws?.readyState === WebSocket.OPEN;
   }
 
+  /** Confirm ordered recovery progress without completing the pending turn. */
+  finishResumeAttempt(): boolean {
+    if (this.status !== "resuming" || !this.isConnected()) return false;
+    this.status = "connected";
+    return true;
+  }
+
   getReconnectAttempts(): number {
     return this.reconnectAttempts;
   }

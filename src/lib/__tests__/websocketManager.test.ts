@@ -86,6 +86,48 @@ describe("WebSocketManager reconnect recovery", () => {
     manager.disconnect();
   });
 
+  it("confirms recovery without completing the pending stream", () => {
+    const manager = new WebSocketManager("ws://example.test/ws");
+    manager.connect();
+    const initial = FakeWebSocket.instances[0]!;
+    initial.open();
+    expect(manager.finishResumeAttempt()).toBe(false);
+    manager.send({ type: "USER_MESSAGE", content: "continuing turn" });
+    manager.markStreamActive("stream-1");
+    manager.setProcessedSeq(1);
+    initial.closeFromServer();
+    vi.advanceTimersByTime(500);
+    FakeWebSocket.instances[1]!.open();
+
+    expect(manager.getStatus()).toBe("resuming");
+    expect(manager.finishResumeAttempt()).toBe(true);
+    expect(manager.getStatus()).toBe("connected");
+    expect(manager.finishResumeAttempt()).toBe(false);
+
+    FakeWebSocket.instances[1]!.closeFromServer();
+    vi.advanceTimersByTime(500);
+    FakeWebSocket.instances[2]!.open();
+    expect(FakeWebSocket.instances[2]!.sent).toEqual([
+      JSON.stringify({ type: "RESUME", last_seq: 1 }),
+    ]);
+    manager.disconnect();
+  });
+
+  it("cannot confirm recovery after the transport closes", () => {
+    const manager = new WebSocketManager("ws://example.test/ws");
+    manager.connect();
+    FakeWebSocket.instances[0]!.open();
+    manager.send({ type: "USER_MESSAGE", content: "interrupted recovery" });
+    FakeWebSocket.instances[0]!.closeFromServer();
+    vi.advanceTimersByTime(500);
+    FakeWebSocket.instances[1]!.open();
+    FakeWebSocket.instances[1]!.closeFromServer();
+    expect(manager.finishResumeAttempt()).toBe(false);
+    expect(manager.getStatus()).toBe("reconnecting");
+    manager.disconnect();
+    expect(manager.finishResumeAttempt()).toBe(false);
+  });
+
   it("continues resuming when a raw terminal frame is still waiting behind a sequence gap", () => {
     const manager = new WebSocketManager("ws://example.test/ws");
     manager.connect();

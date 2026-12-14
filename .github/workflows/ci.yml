@@ -32,6 +32,33 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
 
+      - name: Install browser for hook regression checks
+        run: npx playwright install --with-deps chromium
+
+      - name: Verify browser reconnect lifecycle
+        run: |
+          set -euo pipefail
+          npm start -- --hostname 127.0.0.1 --port 4320 > /tmp/agent-ui.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" >/dev/null 2>&1 || true' EXIT
+          ready=0
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4320 >/dev/null; then
+              ready=1
+              break
+            fi
+            if ! kill -0 "$pid" 2>/dev/null; then
+              cat /tmp/agent-ui.log
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat /tmp/agent-ui.log
+            exit 1
+          fi
+          npm run verify:reconnect
+
   protocol:
     runs-on: ubuntu-latest
     needs: verify

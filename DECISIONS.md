@@ -36,7 +36,7 @@ The tool card rendering follows these principles:
 
 **Tracking "consumed" vs "received":**
 
-The key insight is that `WebSocketManager.processedSeq` tracks the highest seq that has been *rendered to the DOM*, not just received over the socket. Here's how it works:
+`WebSocketManager.processedSeq` tracks the highest seq consumed into the retained render refs, rather than the highest raw frame received. React paints those refs through the batched flush scheduler. Here's how it works:
 
 1. When the WebSocket receives a message, it goes through the `ReorderBuffer` first (for ordering/dedup).
 2. Ordered messages are processed by `processMessage()`, which updates refs (not React state).
@@ -45,16 +45,37 @@ The key insight is that `WebSocketManager.processedSeq` tracks the highest seq t
 
 On reconnection:
 
-1. `WebSocketManager.onopen` detects that `processedSeq > 0` (meaning there was previous state).
+1. `WebSocketManager.onopen` checks whether a user request is still pending. A completed turn or idle heartbeat can leave a nonzero cursor without requiring recovery.
 2. It immediately sends `RESUME { last_seq: processedSeq }` as the first message on the new connection.
 3. The server replays all events after that seq.
-4. Replayed events go through the same `ReorderBuffer` → `processMessage` pipeline, which deduplicates against already-rendered content.
+4. Replayed events go through the same retained `ReorderBuffer` → `processMessage` pipeline, which deduplicates against consumed content.
+
+An open idle socket is Connected regardless of its cursor. A pending request is
+Resuming until the first ordered, accepted frame for the matching stream. PING,
+context snapshots, duplicate frames and frames waiting behind a gap do not
+confirm recovery by themselves. Confirmation does not complete the pending stream; only its
+matching ordered STREAM_END does that. A pending empty stream can bind and finish
+on its first ordered STREAM_END. As with a first TOKEN, this assumes the server
+does not mix a superseded turn's unbound frames into the new sequence epoch.
+The wire protocol has no RESUME_ACK, so
+matching progress is evidence of continuation, not a separate acknowledgment.
+
+There is no hook deadline for completing an entire recovered stream. A valid
+provider or tool may take longer than three seconds. A silent resume stays
+pending until progress, a protocol ERROR or transport/user action. Disconnect,
+manager replacement and a new turn invalidate the old recovery attempt;
+manual disconnect also stops the local unfinished bubble. Clear session retains
+its existing behavior and is not a wire cancellation message.
 
 **Mid-tool-call recovery**: If the connection drops after `TOOL_CALL` but before `TOOL_RESULT`:
 - The tool card stays visible with "Running..." state (it's in the React state from the last flush).
-- When the connection resumes, the server replays from the last processed seq (which was before the tool call if it wasn't fully acknowledged, or after it if `TOOL_ACK` was sent).
+- When the connection resumes, the server replays after the last consumed seq. The cursor records processed events, independently of whether a TOOL_ACK reached the server.
 - If the `TOOL_RESULT` is replayed, the card updates to show the result.
-- The tool card's `useEffect` only sends `TOOL_ACK` once (guarded by `ackSent` ref), so replayed tool calls won't double-ACK.
+- The tool card's `useLayoutEffect` uses the shared tool ACK registry, so replayed tool calls do not produce another local ACK.
+
+This is a local at-most-once guard, not an end-to-end exactly-once delivery
+guarantee under arbitrary transport loss. The browser regression checks one
+delivered ACK in the ordinary case without changing the protocol.
 
 ## Handling 50 Concurrent Agent Streams (Operations Dashboard)
 

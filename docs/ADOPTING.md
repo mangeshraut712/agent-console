@@ -44,14 +44,14 @@ The UI also persists the URL in `localStorage` per browser.
 | `USER_MESSAGE` | User sends chat (`content`) |
 | `PONG` | Reply to `PING` (`echo` = challenge) |
 | `TOOL_ACK` | After rendering a tool card (`call_id`) |
-| `RESUME` | After reconnect (`last_seq`) |
+| `RESUME` | First message after reconnect when a user request is pending (`last_seq`) |
 
 ### Client responsibilities
 
 1. **Reorder** messages by `seq` (out-of-order and duplicates happen in the wild).
 2. **Respond to PING** with `PONG` within 3 seconds.
 3. **Send TOOL_ACK** when a tool call is shown (server may wait for this).
-4. **Track `last_seq`** and send `RESUME` on reconnect.
+4. **Track `last_seq`** for consumed ordered events and send `RESUME` on reconnect while a request is pending. Completed or idle connections do not need replay.
 
 See `agent-server/README.md` for the reference implementation and chaos mode.
 

@@ -138,7 +138,14 @@ scenario fails, even when subsequent scenarios pass.
 
 ## Protocol console
 
-The header link **Protocol console** opens the original WebSocket UI. Point it at `ws://localhost:4747/ws` (start `agent-server`) or `demo://agent` for the in-browser mock. Wire protocol: [docs/ADOPTING.md](docs/ADOPTING.md). Ordering and reconnect behavior are unchanged; see [DECISIONS.md](DECISIONS.md).
+The header link **Protocol console** opens the WebSocket UI. Point it at `ws://localhost:4747/ws` (start `agent-server`) or `demo://agent` for the in-browser mock. Wire protocol: [docs/ADOPTING.md](docs/ADOPTING.md). Ordering and recovery decisions: [DECISIONS.md](DECISIONS.md).
+
+`npm run verify:reconnect` tests the real browser hook against scripted socket
+frames, including idle/completed reconnects, ordered replay, delayed streams,
+disconnect and turn replacement. Start the app on port 4320 first, or set
+`APP_URL`; install the Playwright Chromium with `npx playwright install chromium`.
+The checks make no provider or live backend requests. `PLAYWRIGHT_EXECUTABLE_PATH`
+can select an existing Chromium executable for local verification.
 
 ```bash
 cd agent-server && npm start

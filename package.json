@@ -24,6 +24,7 @@
     "test:watch": "vitest",
     "verify:server": "node scripts/verify-agent-server.mjs",
     "verify:chaos": "node scripts/verify-agent-server.mjs --mode chaos",
+    "verify:reconnect": "node scripts/verify-reconnect.mjs",
     "capture:screenshots": "node scripts/capture-submission.mjs --mode screenshots",
     "capture:chaos-video": "node scripts/capture-submission.mjs --mode chaos-video",
     "lint": "tsc --noEmit",

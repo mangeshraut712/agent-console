@@ -33,6 +33,8 @@ function traceIdForSeq(turn: number, seq: number): string {
   return `evt_seq_${turn}_${seq}`;
 }
 
+type AgentManager = WebSocketManager | DemoAgentManager | DeskAgentManager;
+
 export type ConnectionState = {
   status: ConnectionStatus;
 };
@@ -74,18 +76,13 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
 
   const turnRef = useRef(0);
   const pongCountRef = useRef(0);
-  const wsRef = useRef<WebSocketManager | DemoAgentManager | DeskAgentManager | null>(null);
+  const wsRef = useRef<AgentManager | null>(null);
   const reorderBufRef = useRef<ReorderBuffer>(new ReorderBuffer());
   const processedSeqRef = useRef<number>(0);
-  const isResumingRef = useRef(false);
-  const resumeFallbackRef = useRef<number | null>(null);
-
-  const clearResumeFallback = useCallback(() => {
-    if (resumeFallbackRef.current !== null) {
-      clearTimeout(resumeFallbackRef.current);
-      resumeFallbackRef.current = null;
-    }
-  }, []);
+  const recoveryRef = useRef<{
+    manager: AgentManager;
+    expectedStreamId: string | null;
+  } | null>(null);
 
   const currentStreamRef = useRef<ActiveAssistantStream | null>(null);
 
@@ -149,18 +146,19 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
 
   const processToken = useCallback((msg: ServerMessage & { type: "TOKEN" }) => {
     const msgIdx = ensureAssistantStream(msg.stream_id);
-    if (msgIdx === null) return;
+    if (msgIdx === null) return false;
     const msgs = messagesRef.current;
     msgs[msgIdx] = {
       ...msgs[msgIdx]!,
       text: msgs[msgIdx]!.text + msg.text,
     };
+    return true;
   }, [ensureAssistantStream]);
 
   const processToolCall = useCallback(
     (msg: ServerMessage & { type: "TOOL_CALL" }) => {
       const msgIdx = ensureAssistantStream(msg.stream_id);
-      if (msgIdx === null) return;
+      if (msgIdx === null) return false;
       const msgs = messagesRef.current;
       const traceEventId = traceIdForSeq(turnRef.current, msg.seq);
 
@@ -178,6 +176,7 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
         ...msgs[msgIdx]!,
         toolCalls: [...msgs[msgIdx]!.toolCalls, tc],
       };
+      return true;
     },
     [ensureAssistantStream],
   );
@@ -207,7 +206,10 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
           : tc,
       );
       msgs[msgIdx] = { ...msgs[msgIdx]!, toolCalls };
+      return currentStreamRef.current?.streamId === msg.stream_id &&
+        toolCalls.some((tc) => tc.call_id === msg.call_id);
     }
+    return false;
   }, []);
 
   const processContextSnapshot = useCallback((msg: ServerMessage & { type: "CONTEXT_SNAPSHOT" }) => {
@@ -222,6 +224,11 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
   const processStreamEnd = useCallback((msg: ServerMessage & { type: "STREAM_END" }): boolean => {
     const activeStream = currentStreamRef.current;
     const manager = wsRef.current instanceof WebSocketManager ? wsRef.current : null;
+    if (activeStream === null && manager) {
+      // An ordered terminal frame may be the first frame of an empty pending
+      // turn. Idle managers reject binding; known active IDs still must match.
+      return manager.markStreamActive(msg.stream_id) && manager.markStreamComplete(msg.stream_id);
+    }
     currentStreamRef.current = completeActiveStream(
       activeStream,
       msg.stream_id,
@@ -232,10 +239,13 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
   }, []);
 
   const finishResume = useCallback(() => {
-    isResumingRef.current = false;
-    clearResumeFallback();
-    setStatus("connected");
-  }, [clearResumeFallback]);
+    const recovery = recoveryRef.current;
+    recoveryRef.current = null;
+    if (recovery?.manager === wsRef.current && recovery.manager.isConnected() &&
+        (!(recovery.manager instanceof WebSocketManager) || recovery.manager.finishResumeAttempt())) {
+      setStatus("connected");
+    }
+  }, []);
 
   const failResume = useCallback((message: string) => {
     currentStreamRef.current = abandonUnconfirmedStream(
@@ -256,8 +266,7 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
 
   const processMessage = useCallback(
     (msg: ServerMessage) => {
-      markProcessedSeq(msg.seq);
-      let completedRecoveryStream = false;
+      let acceptedStreamId: string | null = null;
 
       const traceEvent: TraceEvent = {
         id: traceIdForSeq(turnRef.current, msg.seq),
@@ -278,24 +287,24 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
 
       switch (msg.type) {
         case "TOKEN":
-          processToken(msg);
+          if (processToken(msg)) acceptedStreamId = msg.stream_id;
           break;
         case "TOOL_CALL":
-          processToolCall(msg);
+          if (processToolCall(msg)) acceptedStreamId = msg.stream_id;
           break;
         case "TOOL_RESULT":
-          processToolResult(msg);
+          if (processToolResult(msg)) acceptedStreamId = msg.stream_id;
           break;
         case "CONTEXT_SNAPSHOT":
           processContextSnapshot(msg);
           break;
         case "STREAM_END":
-          completedRecoveryStream = processStreamEnd(msg);
+          if (processStreamEnd(msg)) acceptedStreamId = msg.stream_id;
           break;
         case "PING":
           break;
         case "ERROR":
-          if (isResumingRef.current) {
+          if (recoveryRef.current) {
             failResume(`${msg.code}: ${msg.message}`);
           } else {
             setLastError(`${msg.code}: ${msg.message}`);
@@ -307,7 +316,13 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
         }
       }
 
-      if (isResumingRef.current && completedRecoveryStream) {
+      markProcessedSeq(msg.seq);
+      const recovery = recoveryRef.current;
+      if (recovery?.manager === wsRef.current && acceptedStreamId !== null &&
+          (recovery.expectedStreamId === null || recovery.expectedStreamId === acceptedStreamId)) {
+        // Ordered matching progress confirms replay/continuation, not stream
+        // completion. A heartbeat or a raw frame behind a gap cannot do this.
+        flushSchedulerRef.current.flushNow();
         finishResume();
       }
     },
@@ -334,6 +349,7 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
       const ws = wsRef.current;
       if (!ws?.isConnected()) return;
 
+      finishResume();
       turnRef.current += 1;
       reorderBufRef.current.reset(1);
       processedSeqRef.current = 0;
@@ -359,7 +375,7 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
 
       ws.send({ type: "USER_MESSAGE", content });
     },
-    [],
+    [finishResume],
   );
 
   const connect = useCallback(() => {
@@ -370,7 +386,13 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
 
     setLastError(null);
     if (!isDeskEndpoint(wsUrl)) setStoredWsUrl(wsUrl);
+    recoveryRef.current = null;
     wsRef.current?.disconnect();
+    currentStreamRef.current = abandonUnconfirmedStream(
+      currentStreamRef.current,
+      messagesRef.current,
+    );
+    flushSchedulerRef.current.flushNow();
 
     const ws = isDeskEndpoint(wsUrl)
       ? new DeskAgentManager()
@@ -380,29 +402,28 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
     wsRef.current = ws;
 
     ws.setHandler((event) => {
+      if (wsRef.current !== ws) return;
       switch (event.type) {
         case "connecting":
+          recoveryRef.current = null;
           setStatus("connecting");
           break;
         case "open":
-          if (ws.getProcessedSeq() === 0 && !isResumingRef.current) {
-            setStatus("connected");
-          }
+          setStatus(recoveryRef.current?.manager === ws ? "resuming" : "connected");
           break;
         case "resuming":
-          isResumingRef.current = true;
+          recoveryRef.current = {
+            manager: ws,
+            expectedStreamId: currentStreamRef.current?.streamId ?? null,
+          };
           setStatus("resuming");
-          clearResumeFallback();
-          resumeFallbackRef.current = window.setTimeout(() => {
-            if (isResumingRef.current) {
-              failResume("Stream recovery could not be confirmed. Retry the request.");
-            }
-          }, 3000);
           break;
         case "reconnecting":
+          recoveryRef.current = null;
           setStatus("reconnecting");
           break;
         case "close":
+          recoveryRef.current = null;
           setStatus("disconnected");
           break;
         case "pong_sent":
@@ -434,7 +455,7 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
     });
 
     ws.connect();
-  }, [appendTraceEvent, clearResumeFallback, failResume, processMessage, scheduleFlush, wsUrl]);
+  }, [appendTraceEvent, processMessage, scheduleFlush, wsUrl]);
 
   const updateWsUrl = useCallback((url: string) => {
     setWsUrl(url);
@@ -475,6 +496,12 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
   }, [status, wsUrl]);
 
   const disconnect = useCallback(() => {
+    recoveryRef.current = null;
+    currentStreamRef.current = abandonUnconfirmedStream(
+      currentStreamRef.current,
+      messagesRef.current,
+    );
+    flushSchedulerRef.current.flushNow();
     flushSchedulerRef.current.cancel();
     wsRef.current?.disconnect();
     wsRef.current = null;
@@ -493,11 +520,12 @@ export function useAgentConsole(endpoint?: string): AgentConsoleState & AgentCon
 
   useEffect(() => {
     return () => {
-      clearResumeFallback();
+      recoveryRef.current = null;
       flushSchedulerRef.current.cancel();
       wsRef.current?.disconnect();
+      wsRef.current = null;
     };
-  }, [clearResumeFallback]);
+  }, []);
 
   return {
     connection: { status },
