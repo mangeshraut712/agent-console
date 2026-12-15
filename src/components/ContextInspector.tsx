@@ -149,7 +149,7 @@ export function ContextInspector({
             <DiffTreeNode
               key={node.key}
               node={node}
-              depth={0}
+              path={[node.key]}
               expandedKeys={expandedKeys}
               onToggle={(key) => {
                 const next = new Set(expandedKeys);
@@ -171,17 +171,17 @@ export function ContextInspector({
 
 function DiffTreeNode({
   node,
-  depth,
+  path,
   expandedKeys,
   onToggle,
 }: {
   node: DiffNode;
-  depth: number;
+  path: string[];
   expandedKeys: Set<string>;
   onToggle: (key: string) => void;
 }) {
   const hasChildren = Boolean(node.children && node.children.length > 0);
-  const fullKey = `${depth}_${node.key}`;
+  const fullKey = JSON.stringify(path);
   const isExpanded = expandedKeys.has(fullKey) && hasChildren;
 
   const typeClass =
@@ -193,7 +193,7 @@ function DiffTreeNode({
           ? "diffChanged"
           : "diffUnchanged";
 
-  const indent = depth * 16;
+  const indent = (path.length - 1) * 16;
   const row = (
     <>
       {hasChildren && <span className="diffToggle" aria-hidden="true">{isExpanded ? "▼" : "▶"}</span>}
@@ -238,7 +238,7 @@ function DiffTreeNode({
           <DiffTreeNode
             key={child.key}
             node={child}
-            depth={depth + 1}
+            path={[...path, child.key]}
             expandedKeys={expandedKeys}
             onToggle={onToggle}
           />
