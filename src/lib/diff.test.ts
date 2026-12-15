@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { computeDiff, formatPreview } from "./diff";
+import { computeDiff, estimateJsonBytes, formatPreview, LARGE_CONTEXT_BYTES } from "./diff";
 
 describe("computeDiff", () => {
   it("returns empty diff for identical empty objects", () => {
@@ -90,5 +90,24 @@ describe("computeDiff", () => {
       oldValue: ["a", "b"],
       newValue: ["a", "c"],
     });
+  });
+});
+
+describe("estimateJsonBytes", () => {
+  it("uses UTF-8 bytes for large snapshots with non-ASCII narrative", () => {
+    const payload = { log: "संदेश🙂".repeat(6500) };
+    expect(JSON.stringify(payload).length).toBeLessThan(LARGE_CONTEXT_BYTES);
+    const actualBytes = Buffer.byteLength(JSON.stringify(payload), "utf8");
+    expect(actualBytes).toBeGreaterThan(LARGE_CONTEXT_BYTES);
+    expect(estimateJsonBytes(payload)).toBe(actualBytes);
+  });
+
+  it("preserves the ASCII count and conservative fallback", () => {
+    const payload = { test: "ASCII" };
+    expect(estimateJsonBytes(payload)).toBe(JSON.stringify(payload).length);
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    expect(estimateJsonBytes(cyclic)).toBe(Number.MAX_SAFE_INTEGER);
+    expect(estimateJsonBytes(undefined)).toBe(Number.MAX_SAFE_INTEGER);
   });
 });
