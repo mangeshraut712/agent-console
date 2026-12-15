@@ -271,6 +271,7 @@ export function TraceTimeline({
           <option value="CONTEXT_SNAPSHOT">Context</option>
           <option value="PING">Heartbeats</option>
           <option value="PONG">PONG</option>
+          <option value="STREAM_END">Stream ends</option>
           <option value="ERROR">Errors</option>
         </select>
         <input
