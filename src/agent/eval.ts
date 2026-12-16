@@ -14,7 +14,7 @@ export function scoreInvestigation(observation: EvalObservation): EvalReport | n
   const incident = getIncident(observation.incidentId);
   if (!incident) return null;
 
-  const narrative = observation.narrative.toLowerCase();
+  const tokens = new Set(observation.narrative.toLowerCase().split(/[^a-z0-9_-]+/));
   const causeText = [
     observation.verdict?.likely_cause ?? "",
     observation.verdict?.summary ?? "",
@@ -26,7 +26,7 @@ export function scoreInvestigation(observation: EvalObservation): EvalReport | n
     (observation.verdict?.evidence_ids ?? []).map((id) => id.toLowerCase()),
   );
   const mentionedEvidence = incident.evidenceIds.filter(
-    (id) => cited.has(id.toLowerCase()) || narrative.includes(id.toLowerCase()),
+    (id) => cited.has(id.toLowerCase()) || tokens.has(id.toLowerCase()),
   );
   const toolSet = new Set(observation.toolNames);
   const missingTools = incident.requiredTools.filter((name) => !toolSet.has(name));
