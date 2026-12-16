@@ -110,5 +110,8 @@ test("narrative evidence must be a whole identifier", () => {
   })?.checks.find(check => check.id === "evidence")?.pass;
   expect(score("See ev-checkout-pool-old.")).toBe(false);
   expect(score("prefix_ev-checkout-pool")).toBe(false);
+  expect(score("_ev-checkout-pool_")).toBe(true);
+  expect(score("-ev-checkout-pool-")).toBe(true);
+  expect(score("ev-checkout-pool__backup")).toBe(false);
   expect(score("See [EV-CHECKOUT-POOL].")).toBe(true);
 });

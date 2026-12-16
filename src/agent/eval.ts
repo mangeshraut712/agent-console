@@ -14,7 +14,10 @@ export function scoreInvestigation(observation: EvalObservation): EvalReport | n
   const incident = getIncident(observation.incidentId);
   if (!incident) return null;
 
-  const tokens = new Set(observation.narrative.toLowerCase().split(/[^a-z0-9_-]+/));
+  // Keep separators inside identifiers, but exclude Markdown emphasis and list markers.
+  const tokens = new Set(
+    observation.narrative.toLowerCase().match(/[\p{L}\p{N}\p{M}]+(?:[-_]+[\p{L}\p{N}\p{M}]+)*/gu) ?? [],
+  );
   const causeText = [
     observation.verdict?.likely_cause ?? "",
     observation.verdict?.summary ?? "",
