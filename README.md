@@ -6,6 +6,12 @@ The same app still includes the original protocol console (streaming tokens, too
 
 **Replay is the default.** A recorded trace runs with no API key and is labeled `Replay` on screen. No model is called on that path. Live mode enables when the selected provider key is configured; credits are checked only when a live request is made.
 
+[Replay an investigation](https://mangeshraut712.github.io/agent-console/)
+
+Replay an incident to see the evidence behind each tool call. A live investigation needs a configured provider on the server.
+
+[Investigation logic](src/agent) · [Protocol decisions](DECISIONS.md) · [Integration guide](docs/ADOPTING.md) · [All guides](docs/README.md)
+
 ## Architecture
 
 ```mermaid
