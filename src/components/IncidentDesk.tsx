@@ -120,7 +120,7 @@ export function IncidentDesk({ onOpenConsole }: { onOpenConsole: () => void }) {
   );
 
   return (
-    <main className="shell">
+    <main className="shell investigation">
       <section className="hero card">
         <div>
           <div className="brandLine" aria-label={`Paytm Build for India · ${provider}`}>
@@ -131,9 +131,7 @@ export function IncidentDesk({ onOpenConsole }: { onOpenConsole: () => void }) {
           </div>
           <h1>Incident Desk</h1>
           <p className="lede">
-            An operator opens an alert, and the AI plans the investigation: which service to
-            open, which logs to search, when to check the public web. The trace, the tool cards, and
-            the scorecard stay on screen so you can see whether the conclusion is backed by evidence.
+            Choose an alert. Follow the logs, inspect tool calls and check the evidence behind the verdict.
           </p>
           <p className="modelLine">
             <code>{model}</code>
@@ -141,6 +139,11 @@ export function IncidentDesk({ onOpenConsole }: { onOpenConsole: () => void }) {
           </p>
         </div>
         <div className="deskStatus">
+          <dl className="runMetrics" aria-label="Trace totals">
+            <div><dt>Events</dt><dd>{traceEvents.length}</dd></div>
+            <div><dt>Tool calls</dt><dd>{toolNames.length}</dd></div>
+            <div><dt>Services</dt><dd>{new Set(services).size}</dd></div>
+          </dl>
           <p className={connected ? "statusPill statusPillOk" : "statusPill"} role="status">
             {connected ? "Desk connected" : connection.status === "disconnected" ? "Disconnected" : "Connecting"}
           </p>
@@ -178,10 +181,12 @@ export function IncidentDesk({ onOpenConsole }: { onOpenConsole: () => void }) {
           </label>
         </div>
         <p className="muted deskHelp">
-          {liveReady
+          {STATIC_DEMO
+            ? "Recorded investigations only. Replay uses sample logs and makes no model calls."
+            : liveReady
             ? `Live calls ${provider}. A configured key does not guarantee credits. Health, logs and runbooks are seeded examples; a person makes any changes.`
             : health?.error || `Replay is a recorded trace with seeded tool results. No model is called. Set ${keyVariable} on the server to enable Live.`}
-          {health?.tavilyConfigured ? " Tavily is configured." : " Tavily is not configured."}
+          {!STATIC_DEMO && (health?.tavilyConfigured ? " Tavily is configured." : " Tavily is not configured.")}
         </p>
       </section>
 
@@ -204,12 +209,13 @@ export function IncidentDesk({ onOpenConsole }: { onOpenConsole: () => void }) {
         </div>
       )}
 
-      <section className="incidentGrid">
+      <section className="incidentGrid" aria-label="Choose an incident">
         {INCIDENTS.map((incident) => (
           <button
             key={incident.id}
             type="button"
             className={activeId === incident.id ? "card incidentCard incidentCardOn" : "card incidentCard"}
+            data-priority={incident.severity}
             disabled={!connected}
             onClick={() => investigate(incident)}
           >

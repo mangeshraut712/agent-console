@@ -1,14 +1,14 @@
 :root {
   color-scheme: light;
-  --bg: #faf7f2;
-  --bg-alt: #f2ece3;
-  --panel: #fffdf9;
+  --bg: #eff3f5;
+  --bg-alt: #e6edf1;
+  --panel: #ffffff;
   --panel-strong: #ffffff;
-  --text: #322c28;
-  --muted: #73685f;
-  --accent: #b84720;
-  --accent-soft: #fae9dd;
-  --border: #e1d8cc;
+  --text: #142736;
+  --muted: #516578;
+  --accent: #00665d;
+  --accent-soft: #d8f6e7;
+  --border: #ccd9df;
   --shadow: none;
   --diff-added-bg: rgba(34, 197, 94, 0.10);
   --diff-added-border: #22c55e;
@@ -1297,21 +1297,20 @@ button.diffNodeRow {
   flex-wrap: wrap;
 }
 
-/* Hackathon desk: warm paper, Sarvam orange, and a small Paytm cyan signature. */
+/* The read-only desk and protocol console share the same type and status colors. */
 .hero {
   border: 0;
-  border-top: 4px solid #ee713d;
+  border-top: 4px solid #007367;
   border-bottom: 1px solid var(--border);
   border-radius: 0;
   background: transparent;
   padding: 28px 0 24px;
 }
 .hero h1 {
-  font-family: Georgia, "Times New Roman", serif;
-  font-weight: 400;
-  font-size: clamp(2.8rem, 5vw, 4.8rem);
+  font-weight: 650;
+  font-size: clamp(2.15rem, 4vw, 3.4rem);
   letter-spacing: -0.055em;
-  margin: 20px 0 16px;
+  margin: 12px 0;
 }
 .brandLine { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .brandLine .eyebrow { margin: 0; color: var(--muted); font-size: 10px; letter-spacing: 0.1em; }
@@ -1331,12 +1330,52 @@ button.diffNodeRow {
 input[type="radio"] { accent-color: var(--accent); }
 .replayBanner, .liveBanner, .infoBanner { border-radius: 4px; font-size: 0.85rem; line-height: 1.5; font-weight: 500; }
 .replayBanner { border: 0; border-left: 3px solid #00b9f1; background: #eaf7fa; color: #345d68; }
-.incidentCard { border-top: 2px solid #dbccbc; padding: 20px; gap: 12px; }
+.incidentCard { border-top: 2px solid #aabfc6; padding: 20px; gap: 12px; }
 .incidentCard strong { font-size: 1rem; line-height: 1.4; }
 .incidentCard .muted { font-size: 0.86rem; line-height: 1.5; }
-.incidentCard:hover:not(:disabled) { background: #fff5ea; border-color: #c87852; }
-.incidentCardOn { outline: none; border-color: #c87852; border-top-color: var(--accent); background: #fff3e8; }
-.incidentSeverity { font-size: 0.66rem; letter-spacing: 0.1em; }
+.incidentCard:hover:not(:disabled) { background: #f2faf6; border-color: #007367; }
+.incidentCardOn { outline: none; border-color: #007367; border-top-color: var(--accent); background: #e7f8f1; }
+.incidentSeverity {
+  font: 700 .74rem ui-monospace, monospace;
+  letter-spacing: .05em;
+  padding: 4px 7px;
+  border-radius: 3px;
+  color: #854207;
+  background: #fff0cd;
+}
+.incidentCard[data-priority="sev1"] .incidentSeverity { background: #fee2dd; color: #9a2921; }
+.incidentCard strong { overflow-wrap: anywhere; }
+.investigation .hero {
+  background: #102933;
+  color: white;
+  border-radius: 8px;
+  padding: clamp(18px, 2.2vw, 32px);
+  border: 0;
+}
+.investigation .brandSarvam { color: #ffaf78; }
+.investigation .brandPaytm { color: #81d6f4; }
+.investigation .hero :is(.lede, .modelLine, .eyebrow, .statusPill) { color: #c3d8df; }
+.investigation .modelLine code { color: #e8f5f6; overflow-wrap: anywhere; }
+.investigation .hero .statusPillOk { color: #91ebc3; }
+.investigation .deskStatus { flex-flow: row wrap; justify-content: space-between; align-items: center; width: min(100%, 340px); }
+.investigation .deskStatus .toolbarBtn { background: transparent; color: white; border-color: #72949b; }
+.investigation .deskStatus .toolbarBtn:hover { background: #25464e; }
+.investigation .deskStatus .toolbarBtn:focus-visible { outline-color: #9af7d1; }
+.runMetrics { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; padding: 0 0 16px; margin: 0 0 4px; border-bottom: 1px solid #43606a; }
+.runMetrics dt { color: #b4cbd2; font-size: .78rem; }
+.runMetrics dd { font: 500 1.8rem ui-monospace, monospace; margin: 4px 0 0; }
+@media (min-width: 981px) {
+  .investigation .deskControls { display: flex; align-items: center; gap: 24px; }
+  .investigation .deskHelp { margin: 0; }
+  .investigation .modeSwitch { flex: none; }
+}
+@media (max-width: 980px) {
+  .investigation .hero { flex-direction: column; }
+  .investigation .deskStatus { width: 100%; }
+  .investigation .hero .lede { font-size: .94rem; }
+  .investigation .hero .eyebrow { display: none; }
+  .investigation .incidentCard { padding: 14px; gap: 6px; }
+}
 .toolbar.card { border: 0; border-radius: 0; background: transparent; padding-left: 0; padding-right: 0; }
 .toolbarBtn, .composer button, .connectionBtn { border-radius: 5px; }
 .plannerCard { border-left: 3px solid #ee713d; }
