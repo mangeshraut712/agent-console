@@ -6,9 +6,9 @@ export const DESK_ENDPOINT = "desk://incident";
 
 export const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
 
-/** Default WebSocket endpoint (override with NEXT_PUBLIC_WS_URL). */
+/** Default WebSocket endpoint (override with NEXT_PUBLIC_WS_URL; a blank value falls back). */
 export const DEFAULT_WS_URL =
-  process.env.NEXT_PUBLIC_WS_URL ?? (DEMO_MODE ? DEMO_WS_URL : "ws://localhost:4747/ws");
+  process.env.NEXT_PUBLIC_WS_URL?.trim() || (DEMO_MODE ? DEMO_WS_URL : "ws://localhost:4747/ws");
 
 export const WS_URL_STORAGE_KEY = "agent-console-ws-url";
 
