@@ -42,7 +42,12 @@ export function isServerMessage(value: unknown): value is ServerMessage {
         isRecord(value.args)
       );
     case "TOOL_RESULT":
-      return isShortString(value.call_id) && isShortString(value.stream_id) && isRecord(value.result);
+      return (
+        isShortString(value.call_id) &&
+        value.call_id.length > 0 &&
+        isShortString(value.stream_id) &&
+        isRecord(value.result)
+      );
     case "CONTEXT_SNAPSHOT":
       return isShortString(value.context_id) && value.context_id.length > 0 && isRecord(value.data);
     case "PING":
