@@ -193,3 +193,5 @@ This repo does not redeem those credits. Live mode was not executed against Toke
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+[Repository guide](REPOSITORY_GUIDE.md) · [Contributing](CONTRIBUTING.md) · [Agent instructions](AGENTS.md)

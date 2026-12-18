@@ -50,3 +50,7 @@ npm run verify:server   # requires agent-server on :4747
 ## Questions
 
 Open a [GitHub issue](https://github.com/mangeshraut712/agent-console/issues) for design questions before large changes.
+
+## Documentation map
+
+See [REPOSITORY_GUIDE.md](REPOSITORY_GUIDE.md) for project references and documentation maintenance rules.
