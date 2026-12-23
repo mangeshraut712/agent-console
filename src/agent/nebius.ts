@@ -249,6 +249,7 @@ export async function createChatCompletion(
 
 const BLOCKED_BASE_HOSTS = new Set([
   "169.254.169.254",
+  "fd00:ec2::254",
   "metadata.google.internal",
   "metadata.goog",
 ]);
@@ -280,13 +281,28 @@ export function safeBaseUrl(input: string): string {
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new InvalidNebiusBaseUrlError("NEBIUS_BASE_URL must use http or https.");
   }
-  const host = url.hostname.replace(/\.+$/, "").toLowerCase();
+  const host = canonicalBaseHost(url.hostname);
   if (BLOCKED_BASE_HOSTS.has(host) || host.endsWith(".metadata.google.internal")) {
     throw new InvalidNebiusBaseUrlError("NEBIUS_BASE_URL cannot target a cloud metadata address.");
   }
   const path = url.pathname.replace(/\/+$/, "");
   const pathname = path === "/" ? "" : path;
   return `${url.origin}${pathname}${url.search}`;
+}
+
+function canonicalBaseHost(hostname: string): string {
+  const bare = hostname.replace(/\.+$/, "").toLowerCase();
+  const unbracketed = bare.startsWith("[") && bare.endsWith("]") ? bare.slice(1, -1) : bare;
+  return ipv4FromMappedIpv6(unbracketed) ?? unbracketed;
+}
+
+/** URL.hostname keeps IPv6 mapped addresses in hex, e.g. [::ffff:a9fe:a9fe]. */
+function ipv4FromMappedIpv6(host: string): string | null {
+  const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(host);
+  if (!hex?.[1] || !hex[2]) return null;
+  const high = Number.parseInt(hex[1], 16);
+  const low = Number.parseInt(hex[2], 16);
+  return `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`;
 }
 
 function firstString(value: unknown): string {
