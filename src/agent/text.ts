@@ -109,13 +109,24 @@ function isJsonObject(text: string): boolean {
  * Balanced `{...}` spans, ignoring braces that sit inside strings.
  * Nested objects are kept so a stray unmatched `{` in the narrative cannot
  * hide a later verdict object that still closed cleanly.
+ * Each `{` is scanned on its own so an unmatched narrative quote cannot
+ * swallow a later object that still closed cleanly.
  */
 function balancedJsonObjects(content: string): JsonSpan[] {
   const spans: JsonSpan[] = [];
+  for (let index = 0; index < content.length; index += 1) {
+    if (content[index] !== "{") continue;
+    const span = scanBalancedObject(content, index);
+    if (span) spans.push(span);
+  }
+  return spans;
+}
+
+function scanBalancedObject(content: string, start: number): JsonSpan | null {
+  let depth = 0;
   let inString = false;
   let escape = false;
-  const starts: number[] = [];
-  for (let index = 0; index < content.length; index += 1) {
+  for (let index = start; index < content.length; index += 1) {
     const ch = content[index]!;
     if (inString) {
       if (escape) {
@@ -134,15 +145,17 @@ function balancedJsonObjects(content: string): JsonSpan[] {
       continue;
     }
     if (ch === "{") {
-      starts.push(index);
+      depth += 1;
       continue;
     }
-    if (ch === "}" && starts.length > 0) {
-      const start = starts.pop()!;
-      spans.push({ start, end: index + 1, text: content.slice(start, index + 1) });
+    if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return { start, end: index + 1, text: content.slice(start, index + 1) };
+      }
     }
   }
-  return spans;
+  return null;
 }
 
 function stringField(value: unknown): string {

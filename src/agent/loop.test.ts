@@ -481,6 +481,34 @@ describe("incident agent loop", () => {
     expect(steps.some((step) => step.kind === "context" && step.contextId === "run")).toBe(true);
   });
 
+  test("a stray unmatched quote in the narrative still yields the trailing verdict", async () => {
+    const steps = await collect(
+      runInvestigation(
+        { incidentId: "checkout-latency", alert: "checkout", mode: "live" },
+        {
+          env: { NEBIUS_API_KEY: "live-key" },
+          fetchImpl: async () =>
+            new Response(
+              chatBody(
+                {
+                  role: "assistant",
+                  content: `The pool log said "timeout acquiring connection\n${JSON.stringify(VERDICT)}`,
+                },
+                "stop",
+              ),
+              { status: 200 },
+            ),
+        },
+      ),
+    );
+    const verdict = steps.find((step) => step.kind === "context" && step.contextId === "verdict");
+    expect(verdict && verdict.kind === "context" ? verdict.data.likely_cause : "").toBe(VERDICT.likely_cause);
+    const narrative = steps.flatMap((step) => (step.kind === "token" ? [step.text] : [])).join("");
+    expect(narrative).toContain('The pool log said "timeout acquiring connection');
+    expect(narrative).not.toContain("likely_cause");
+    expect(steps.some((step) => step.kind === "error")).toBe(false);
+  });
+
   test("a stray unmatched brace in the narrative still yields the trailing verdict", async () => {
     const steps = await collect(
       runInvestigation(

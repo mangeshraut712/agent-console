@@ -84,6 +84,19 @@ describe("verdict text", () => {
     expect(strayClose.narrative).toBe("prefix } leftover");
   });
 
+  test("still extracts a trailing verdict after an unmatched narrative quote", () => {
+    const extracted = extractVerdict(`The log said "timeout acquiring connection\n${JSON.stringify(VERDICT)}`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toBe('The log said "timeout acquiring connection');
+  });
+
+  test("still extracts a verdict when an unmatched quote sits on the same line", () => {
+    const extracted = extractVerdict(`The log said "timeout ${JSON.stringify(VERDICT)}`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('The log said "timeout');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
   test("extracts a verdict that closed before a later unmatched opening brace", () => {
     const extracted = extractVerdict(`${JSON.stringify(VERDICT)}\nleftover {`);
     expect(extracted.verdict).toEqual(VERDICT);
