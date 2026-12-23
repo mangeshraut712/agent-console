@@ -143,6 +143,15 @@ describe("verdict text", () => {
     expect(extracted.narrative).not.toContain("likely_cause");
   });
 
+  test("still extracts a verdict when unmatched quotes surround it on other lines", () => {
+    const extracted = extractVerdict(
+      `He said "hello\n${JSON.stringify(VERDICT)}\nThen "done" and "more`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('He said "hello');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
   test("still extracts a verdict when a later quoted phrase starts with punctuation", () => {
     const extracted = extractVerdict(`He said "hello\n${JSON.stringify(VERDICT)}\nCheck ".env"`);
     expect(extracted.verdict).toEqual(VERDICT);

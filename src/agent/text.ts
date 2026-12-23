@@ -112,14 +112,17 @@ function outermostJsonObjects(content: string, respectQuotes: boolean): JsonSpan
 }
 
 /**
- * A fallback candidate is a quoted example when narrative quotes sit on both
- * sides of it and those quotes pair up. An odd leftover quote means the
- * earlier quote never closed, so the object is still a real verdict.
+ * A fallback candidate is a quoted example when quotes on the same line sit on
+ * both sides of it and those quotes pair up. Quotes on other lines, including
+ * an unmatched quote before the verdict, do not hide a real object.
  */
 function isQuotedExample(content: string, span: JsonSpan): boolean {
+  const lineStart = content.lastIndexOf("\n", span.start - 1) + 1;
+  const lineEndIndex = content.indexOf("\n", span.end);
+  const lineEnd = lineEndIndex === -1 ? content.length : lineEndIndex;
   let before = 0;
   let after = 0;
-  for (let index = 0; index < content.length; index += 1) {
+  for (let index = lineStart; index < lineEnd; index += 1) {
     if (content[index] !== '"') continue;
     if (index < span.start) before += 1;
     else if (index >= span.end) after += 1;
