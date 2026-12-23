@@ -112,11 +112,13 @@ function outermostJsonObjects(content: string, respectQuotes: boolean): JsonSpan
 }
 
 /**
- * A fallback candidate is a quoted example when quotes on the same line sit on
- * both sides of it and those quotes pair up. Quotes on other lines, including
- * an unmatched quote before the verdict, do not hide a real object.
+ * A fallback candidate is a quoted example when neighboring quotes wrap it,
+ * including quotes on adjacent lines, or when quotes on the same line sit on
+ * both sides of it and those quotes pair up. An unmatched quote with prose
+ * between it and the object does not hide a real verdict.
  */
 function isQuotedExample(content: string, span: JsonSpan): boolean {
+  if (isWrappedByNeighborQuotes(content, span)) return true;
   const lineStart = content.lastIndexOf("\n", span.start - 1) + 1;
   const lineEndIndex = content.indexOf("\n", span.end);
   const lineEnd = lineEndIndex === -1 ? content.length : lineEndIndex;
@@ -128,6 +130,14 @@ function isQuotedExample(content: string, span: JsonSpan): boolean {
     else if (index >= span.end) after += 1;
   }
   return before > 0 && after > 0 && (before + after) % 2 === 0;
+}
+
+function isWrappedByNeighborQuotes(content: string, span: JsonSpan): boolean {
+  let before = span.start - 1;
+  while (before >= 0 && /\s/.test(content[before]!)) before -= 1;
+  let after = span.end;
+  while (after < content.length && /\s/.test(content[after]!)) after += 1;
+  return before >= 0 && content[before] === '"' && content[after] === '"';
 }
 
 function isJsonObject(text: string): boolean {

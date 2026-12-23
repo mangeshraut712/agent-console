@@ -97,6 +97,16 @@ describe("verdict text", () => {
     expect(extracted.narrative).toContain("likely_cause");
   });
 
+  test("does not accept a quoted example whose quotes sit on neighboring lines", () => {
+    const compact = extractVerdict(`The format is "\n${JSON.stringify(VERDICT)}\n"`);
+    expect(compact.verdict).toBeNull();
+    expect(compact.narrative).toContain("The format is");
+
+    const pretty = extractVerdict(`The format is "\n${JSON.stringify(VERDICT, null, 2)}\n"`);
+    expect(pretty.verdict).toBeNull();
+    expect(pretty.narrative).toContain("The format is");
+  });
+
   test("keeps a real verdict when a quoted example verdict follows it", () => {
     const example = {
       ...VERDICT,
