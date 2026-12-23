@@ -36,7 +36,8 @@ export function extractVerdict(content: string): { narrative: string; verdict: V
   // balanced pair of narrative quotes so a quoted example is still not a verdict.
   const recovered = verdictFromObjects(content, outermostJsonObjects(content, false));
   // A spaced line-start object can be accepted first while the quote after it
-  // hides a later bare verdict. Keep that later verdict when fallback finds it.
+  // hides a later bare verdict. Keep that later verdict when fallback finds it
+  // and the quoted-example filter did not reject it.
   if (quoted && recovered && recovered.start > quoted.start) return recovered;
   if (quoted) return quoted;
   if (recovered) return recovered;
@@ -165,32 +166,8 @@ function isWrappedByNeighborQuotes(content: string, span: JsonSpan): boolean {
     before >= 0 &&
     content[before] === '"' &&
     content[after] === '"' &&
-    !closesQuotedPhrase(content, before) &&
-    !closesQuotedObject(content, before)
+    !closesQuotedPhrase(content, before)
   );
-}
-
-/**
- * A quote that closes a quoted JSON object is not the opener of the next
- * object. Without this, a later bare verdict between that closer and a
- * trailing quote looks wrapped and is dropped.
- */
-function closesQuotedObject(content: string, quoteIndex: number): boolean {
-  let end = quoteIndex - 1;
-  while (end >= 0 && /\s/.test(content[end]!)) end -= 1;
-  if (end < 0 || content[end] !== "}") return false;
-  const close = end + 1;
-  for (let start = end; start >= 0; start -= 1) {
-    if (content[start] !== "{") continue;
-    const span = scanBalancedObject(content, start);
-    if (!span || span.end !== close) continue;
-    let before = span.start - 1;
-    while (before >= 0 && /\s/.test(content[before]!)) before -= 1;
-    if (before < 0 || content[before] !== '"') return false;
-    const lineStart = content.lastIndexOf("\n", before - 1) + 1;
-    return content.slice(lineStart, before).trim() === "";
-  }
-  return false;
 }
 
 function closesQuotedPhrase(content: string, quoteIndex: number): boolean {

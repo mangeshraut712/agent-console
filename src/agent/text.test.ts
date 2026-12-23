@@ -180,11 +180,38 @@ describe("verdict text", () => {
       summary: "Quoted example summary.",
     };
     const extracted = extractVerdict(
-      `The log said "timeout\n" ${JSON.stringify(example)} "\n${JSON.stringify(VERDICT)}\n"`,
+      `The log said "timeout\n" ${JSON.stringify(example)} "\n${JSON.stringify(VERDICT)}`,
     );
     expect(extracted.verdict).toEqual(VERDICT);
     expect(extracted.narrative).toContain("quoted example cause");
     expect(extracted.narrative).not.toContain("The upstream certificate expired.");
+  });
+
+  test("does not let a later quoted example replace an earlier real verdict", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `He said "hello\n" ${JSON.stringify(VERDICT)}\n"\n${JSON.stringify(example)}\n"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("quoted example cause");
+    expect(extracted.narrative).not.toContain("The upstream certificate expired.");
+  });
+
+  test("does not accept a quoted example after a line-start quoted object", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `The log said "timeout\n" {"note":"x"} "\n${JSON.stringify(example)}\n"`,
+    );
+    expect(extracted.verdict).toBeNull();
+    expect(extracted.narrative).toContain("quoted example cause");
   });
 
   test("still extracts a verdict after a closer when a stray quote follows", () => {
