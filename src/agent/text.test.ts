@@ -135,6 +135,14 @@ describe("verdict text", () => {
     expect(extracted.verdict).toEqual(VERDICT);
   });
 
+  test("still extracts a verdict between an unmatched quote and a later quoted phrase", () => {
+    const extracted = extractVerdict(`He said "hello\n${JSON.stringify(VERDICT)}\nThen "done"`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('He said "hello');
+    expect(extracted.narrative).toContain('Then "done"');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
   test("still extracts a verdict when an unmatched quote sits on the same line", () => {
     const extracted = extractVerdict(`The log said "timeout ${JSON.stringify(VERDICT)}`);
     expect(extracted.verdict).toEqual(VERDICT);

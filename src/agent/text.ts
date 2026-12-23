@@ -137,6 +137,7 @@ function balancedJsonObjects(content: string): JsonSpan[] {
  * End index (exclusive) of a closed narrative quote starting at `start`.
  * Returns null when the quote is unmatched, so a later `{...}` verdict stays
  * visible. Quoted JSON may include trailing text before the closing quote.
+ * A later quote that starts a new phrase does not close an earlier unmatched quote.
  */
 function closedNarrativeQuoteEnd(content: string, start: number): number | null {
   let escape = false;
@@ -150,7 +151,14 @@ function closedNarrativeQuoteEnd(content: string, start: number): number | null 
       escape = true;
       continue;
     }
-    if (ch === '"') return index + 1;
+    if (ch === '"') {
+      // A closer is followed by the end of the text, whitespace, or punctuation.
+      // A quote followed by a letter or digit starts a new phrase, so the
+      // earlier quote was unmatched and must not hide a verdict between them.
+      const next = content[index + 1];
+      if (next === undefined || /[\s.,;:!?)]/.test(next)) return index + 1;
+      return null;
+    }
     if (ch !== "{") continue;
     const span = scanBalancedObject(content, index);
     if (span && isJsonObject(span.text)) index = span.end - 1;
