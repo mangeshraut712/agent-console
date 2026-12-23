@@ -110,7 +110,7 @@ function outermostJsonObjects(content: string, respectQuotes: boolean): JsonSpan
         (other) => other.start < span.start && other.end > span.end && isJsonObject(other.text),
       ),
   );
-  return respectQuotes ? outermost : outermost.filter((span) => !isQuotedExample(content, span));
+  return outermost.filter((span) => !isQuotedExample(content, span));
 }
 
 /**
@@ -143,7 +143,7 @@ function isWrappedByNeighborQuotes(content: string, span: JsonSpan): boolean {
     before >= 0 &&
     content[before] === '"' &&
     content[after] === '"' &&
-    !closesQuotedPhrase(content, before)
+    (quoteOpensJsonExample(content, before) || !closesQuotedPhrase(content, before))
   );
 }
 
@@ -203,9 +203,30 @@ function lineContinuesString(content: string, lineStart: number): boolean {
   if (content[cursor] === "{") return true;
   for (let index = lineStart; index < content.length && content[index] !== "\n"; index += 1) {
     if (content[index] !== '"') continue;
+    if (quoteOpensJsonExample(content, index)) return false;
+    if (lineHasLaterQuote(content, index)) return false;
     return index > lineStart && !/\s/.test(content[index - 1]!);
   }
   return false;
+}
+
+function lineHasLaterQuote(content: string, quoteIndex: number): boolean {
+  for (let index = quoteIndex + 1; index < content.length && content[index] !== "\n"; index += 1) {
+    if (content[index] === '"') return true;
+  }
+  return false;
+}
+
+function quoteOpensJsonExample(content: string, quoteIndex: number): boolean {
+  let index = quoteIndex + 1;
+  while (index < content.length && /\s/.test(content[index]!)) index += 1;
+  if (content[index] !== "{") return false;
+  const span = scanBalancedObject(content, index);
+  if (!span) return false;
+  let after = span.end;
+  while (after < content.length && /\s/.test(content[after]!)) after += 1;
+  if (content[after] !== '"') return false;
+  return after + 1 >= content.length || !/[A-Za-z0-9_]/.test(content[after + 1]!);
 }
 
 function isJsonObject(text: string): boolean {

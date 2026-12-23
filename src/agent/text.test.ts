@@ -130,6 +130,20 @@ describe("verdict text", () => {
     );
     expect(nextLine.verdict).toBeNull();
     expect(nextLine.narrative).toContain('The note said "hello');
+
+    const continued = extractVerdict(`He said "hello\nformat"\n${JSON.stringify(VERDICT)}\n"`);
+    expect(continued.verdict).toBeNull();
+    expect(continued.narrative).toContain('He said "hello');
+  });
+
+  test("still extracts a verdict after a word-adjacent closed value and a later quote", () => {
+    const extracted = extractVerdict(
+      `The log said "timeout\nstatus"open"\n${JSON.stringify(VERDICT)}\n"done"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('status"open"');
+    expect(extracted.narrative).toContain('"done"');
+    expect(extracted.narrative).not.toContain("likely_cause");
   });
 
   test("does not accept a quoted example whose wrapping quotes touch a word", () => {
