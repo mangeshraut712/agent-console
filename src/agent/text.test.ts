@@ -143,6 +143,30 @@ describe("verdict text", () => {
     expect(extracted.narrative).not.toContain("likely_cause");
   });
 
+  test("still extracts a verdict when a later quoted phrase starts with punctuation", () => {
+    const extracted = extractVerdict(`He said "hello\n${JSON.stringify(VERDICT)}\nCheck ".env"`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('Check ".env"');
+  });
+
+  test("does not accept a quoted example verdict followed by punctuation or a letter", () => {
+    expect(extractVerdict(`The format is "${JSON.stringify(VERDICT)}"(example)`).verdict).toBeNull();
+    expect(extractVerdict(`The format is "${JSON.stringify(VERDICT)}"example`).verdict).toBeNull();
+  });
+
+  test("keeps a real verdict when a quoted example is followed by punctuation", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `${JSON.stringify(VERDICT)}\nExample: "${JSON.stringify(example)}"(see notes)`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("quoted example cause");
+  });
+
   test("still extracts a verdict when an unmatched quote sits on the same line", () => {
     const extracted = extractVerdict(`The log said "timeout ${JSON.stringify(VERDICT)}`);
     expect(extracted.verdict).toEqual(VERDICT);

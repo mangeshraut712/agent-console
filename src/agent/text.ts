@@ -30,7 +30,21 @@ export function extractVerdict(content: string): { narrative: string; verdict: V
     return { narrative, verdict };
   }
 
-  const objects = outermostJsonObjects(content);
+  const quoted = verdictFromObjects(content, outermostJsonObjects(content, true));
+  if (quoted) return quoted;
+  // An unmatched narrative quote hides later braces from the quote-aware scan.
+  // Retry without that quote state, but ignore objects that sit inside a
+  // balanced pair of narrative quotes so a quoted example is still not a verdict.
+  const recovered = verdictFromObjects(content, outermostJsonObjects(content, false));
+  if (recovered) return recovered;
+
+  return { narrative: content.trim(), verdict: null };
+}
+
+function verdictFromObjects(
+  content: string,
+  objects: JsonSpan[],
+): { narrative: string; verdict: Verdict } | null {
   for (let index = objects.length - 1; index >= 0; index -= 1) {
     const span = objects[index]!;
     const verdict = verdictFromText(span.text);
@@ -38,8 +52,7 @@ export function extractVerdict(content: string): { narrative: string; verdict: V
     const narrative = `${content.slice(0, span.start)}${content.slice(span.end)}`.trim();
     return { narrative, verdict };
   }
-
-  return { narrative: content.trim(), verdict: null };
+  return null;
 }
 
 export function coerceVerdict(value: unknown): Verdict | null {
@@ -86,14 +99,32 @@ interface JsonSpan {
  * verdict. A narrative `{` closed by a later `}` is not JSON, so a verdict
  * inside that span is still a candidate.
  */
-function outermostJsonObjects(content: string): JsonSpan[] {
-  const spans = balancedJsonObjects(content);
+function outermostJsonObjects(content: string, respectQuotes: boolean): JsonSpan[] {
+  const spans = balancedJsonObjects(content, respectQuotes).filter(
+    (span) => respectQuotes || !isQuotedExample(content, span),
+  );
   return spans.filter(
     (span) =>
       !spans.some(
         (other) => other.start < span.start && other.end > span.end && isJsonObject(other.text),
       ),
   );
+}
+
+/**
+ * A fallback candidate is a quoted example when narrative quotes sit on both
+ * sides of it and those quotes pair up. An odd leftover quote means the
+ * earlier quote never closed, so the object is still a real verdict.
+ */
+function isQuotedExample(content: string, span: JsonSpan): boolean {
+  let before = 0;
+  let after = 0;
+  for (let index = 0; index < content.length; index += 1) {
+    if (content[index] !== '"') continue;
+    if (index < span.start) before += 1;
+    else if (index >= span.end) after += 1;
+  }
+  return before > 0 && after > 0 && (before + after) % 2 === 0;
 }
 
 function isJsonObject(text: string): boolean {
@@ -113,57 +144,37 @@ function isJsonObject(text: string): boolean {
  * swallow a later object that still closed cleanly.
  * Closed narrative quotes still hide braces, including a quoted JSON example.
  */
-function balancedJsonObjects(content: string): JsonSpan[] {
+function balancedJsonObjects(content: string, respectQuotes: boolean): JsonSpan[] {
   const spans: JsonSpan[] = [];
   for (let index = 0; index < content.length; index += 1) {
-    const ch = content[index]!;
-    if (ch === '"') {
-      const closedEnd = closedNarrativeQuoteEnd(content, index);
-      if (closedEnd !== null) index = closedEnd - 1;
-      continue;
-    }
-    if (ch !== "{") continue;
+    if (content[index] !== "{") continue;
+    if (respectQuotes && isInsideQuotedString(content, index)) continue;
     const span = scanBalancedObject(content, index);
-    if (!span) continue;
-    spans.push(span);
-    // Valid JSON owns its inner quotes and braces. Invalid spans stay open so a
-    // later verdict inside a narrative brace pair can still be found.
-    if (isJsonObject(span.text)) index = span.end - 1;
+    if (span) spans.push(span);
   }
   return spans;
 }
 
-/**
- * End index (exclusive) of a closed narrative quote starting at `start`.
- * Returns null when the quote is unmatched, so a later `{...}` verdict stays
- * visible. Quoted JSON may include trailing text before the closing quote.
- * A later quote that starts a new phrase does not close an earlier unmatched quote.
- */
-function closedNarrativeQuoteEnd(content: string, start: number): number | null {
+function isInsideQuotedString(content: string, position: number): boolean {
+  let inString = false;
   let escape = false;
-  for (let index = start + 1; index < content.length; index += 1) {
+  for (let index = 0; index < position; index += 1) {
     const ch = content[index]!;
-    if (escape) {
-      escape = false;
+    if (inString) {
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escape = true;
+        continue;
+      }
+      if (ch === '"') inString = false;
       continue;
     }
-    if (ch === "\\") {
-      escape = true;
-      continue;
-    }
-    if (ch === '"') {
-      // A closer is followed by the end of the text, whitespace, or punctuation.
-      // A quote followed by a letter or digit starts a new phrase, so the
-      // earlier quote was unmatched and must not hide a verdict between them.
-      const next = content[index + 1];
-      if (next === undefined || /[\s.,;:!?)]/.test(next)) return index + 1;
-      return null;
-    }
-    if (ch !== "{") continue;
-    const span = scanBalancedObject(content, index);
-    if (span && isJsonObject(span.text)) index = span.end - 1;
+    if (ch === '"') inString = true;
   }
-  return null;
+  return inString;
 }
 
 function scanBalancedObject(content: string, start: number): JsonSpan | null {
