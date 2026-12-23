@@ -131,9 +131,27 @@ describe("verdict text", () => {
     expect(nextLine.verdict).toBeNull();
     expect(nextLine.narrative).toContain('The note said "hello');
 
-    const continued = extractVerdict(`He said "hello\nformat"\n${JSON.stringify(VERDICT)}\n"`);
-    expect(continued.verdict).toBeNull();
+    const continued = extractVerdict(`He said "hello\nthere"\n${JSON.stringify(VERDICT)}\n"`);
+    expect(continued.verdict).toEqual(VERDICT);
     expect(continued.narrative).toContain('He said "hello');
+    expect(continued.narrative).not.toContain("likely_cause");
+  });
+
+  test("still extracts a compact verdict between closed quoted phrases", () => {
+    const extracted = extractVerdict(`"open" ${JSON.stringify(VERDICT)} "done"`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('"open"');
+    expect(extracted.narrative).toContain('"done"');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
+  test("still extracts a verdict after a closer when a stray quote follows", () => {
+    const extracted = extractVerdict(
+      `The log said "timeout\nstatus"open"\n${JSON.stringify(VERDICT)}\n"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('status"open"');
+    expect(extracted.narrative).not.toContain("likely_cause");
   });
 
   test("still extracts a verdict after a word-adjacent closed value and a later quote", () => {
