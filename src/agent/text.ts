@@ -117,7 +117,7 @@ function outermostJsonObjects(content: string, respectQuotes: boolean): JsonSpan
  * A fallback candidate is a quoted example when neighboring quotes wrap it,
  * including quotes on adjacent lines, or when quotes on the same line sit on
  * both sides of it and those quotes pair up. A quote that closes an earlier
- * value or opens a later phrase does not hide a real verdict.
+ * same-line value does not hide a real verdict.
  */
 function isQuotedExample(content: string, span: JsonSpan): boolean {
   if (isWrappedByNeighborQuotes(content, span)) return true;
@@ -143,19 +143,17 @@ function isWrappedByNeighborQuotes(content: string, span: JsonSpan): boolean {
     before >= 0 &&
     content[before] === '"' &&
     content[after] === '"' &&
-    isOpeningQuote(content, before) &&
-    isClosingQuote(content, after)
+    !closesSameLinePhrase(content, before)
   );
 }
 
-function isOpeningQuote(content: string, index: number): boolean {
-  if (index <= 0) return true;
-  return !/[A-Za-z0-9_]/.test(content[index - 1]!);
-}
-
-function isClosingQuote(content: string, index: number): boolean {
-  if (index + 1 >= content.length) return true;
-  return !/[A-Za-z0-9_]/.test(content[index + 1]!);
+function closesSameLinePhrase(content: string, quoteIndex: number): boolean {
+  const lineStart = content.lastIndexOf("\n", quoteIndex - 1) + 1;
+  let quotes = 0;
+  for (let index = lineStart; index < quoteIndex; index += 1) {
+    if (content[index] === '"') quotes += 1;
+  }
+  return quotes % 2 === 1;
 }
 
 function isJsonObject(text: string): boolean {

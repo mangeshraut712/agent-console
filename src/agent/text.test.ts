@@ -119,6 +119,12 @@ describe("verdict text", () => {
     expect(extracted.narrative).toContain("nested example cause");
   });
 
+  test("does not accept a quoted example whose wrapping quotes touch a word", () => {
+    expect(extractVerdict(`format"\n${JSON.stringify(VERDICT)}\n"`).verdict).toBeNull();
+    expect(extractVerdict(`"\n${JSON.stringify(VERDICT)}\n"example`).verdict).toBeNull();
+    expect(extractVerdict(`format"\n${JSON.stringify(VERDICT, null, 2)}\n"example`).verdict).toBeNull();
+  });
+
   test("still extracts a verdict between a quoted value and a later quoted phrase", () => {
     const extracted = extractVerdict(
       `The log said "timeout\nstatus "open"\n${JSON.stringify(VERDICT)}\n"done"`,
