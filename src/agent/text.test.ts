@@ -107,6 +107,29 @@ describe("verdict text", () => {
     expect(pretty.narrative).toContain("The format is");
   });
 
+  test("does not accept a nested verdict from a quoted JSON wrapper", () => {
+    const nested = {
+      ...VERDICT,
+      likely_cause: "nested example cause",
+      summary: "Nested example summary.",
+    };
+    const wrapper = JSON.stringify({ note: "see", example: nested }, null, 2);
+    const extracted = extractVerdict(`The format is "\n${wrapper}\n"`);
+    expect(extracted.verdict).toBeNull();
+    expect(extracted.narrative).toContain("nested example cause");
+  });
+
+  test("still extracts a verdict between a quoted value and a later quoted phrase", () => {
+    const extracted = extractVerdict(
+      `The log said "timeout\nstatus "open"\n${JSON.stringify(VERDICT)}\n"done"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('The log said "timeout');
+    expect(extracted.narrative).toContain('status "open"');
+    expect(extracted.narrative).toContain('"done"');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
   test("keeps a real verdict when a quoted example verdict follows it", () => {
     const example = {
       ...VERDICT,

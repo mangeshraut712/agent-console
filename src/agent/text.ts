@@ -100,22 +100,24 @@ interface JsonSpan {
  * inside that span is still a candidate.
  */
 function outermostJsonObjects(content: string, respectQuotes: boolean): JsonSpan[] {
-  const spans = balancedJsonObjects(content, respectQuotes).filter(
-    (span) => respectQuotes || !isQuotedExample(content, span),
-  );
-  return spans.filter(
+  const spans = balancedJsonObjects(content, respectQuotes);
+  // Nesting is checked against every balanced object, including a quoted
+  // wrapper. Dropping that wrapper first would promote a nested example
+  // verdict to a standalone candidate.
+  const outermost = spans.filter(
     (span) =>
       !spans.some(
         (other) => other.start < span.start && other.end > span.end && isJsonObject(other.text),
       ),
   );
+  return respectQuotes ? outermost : outermost.filter((span) => !isQuotedExample(content, span));
 }
 
 /**
  * A fallback candidate is a quoted example when neighboring quotes wrap it,
  * including quotes on adjacent lines, or when quotes on the same line sit on
- * both sides of it and those quotes pair up. An unmatched quote with prose
- * between it and the object does not hide a real verdict.
+ * both sides of it and those quotes pair up. A quote that closes an earlier
+ * value or opens a later phrase does not hide a real verdict.
  */
 function isQuotedExample(content: string, span: JsonSpan): boolean {
   if (isWrappedByNeighborQuotes(content, span)) return true;
@@ -137,7 +139,23 @@ function isWrappedByNeighborQuotes(content: string, span: JsonSpan): boolean {
   while (before >= 0 && /\s/.test(content[before]!)) before -= 1;
   let after = span.end;
   while (after < content.length && /\s/.test(content[after]!)) after += 1;
-  return before >= 0 && content[before] === '"' && content[after] === '"';
+  return (
+    before >= 0 &&
+    content[before] === '"' &&
+    content[after] === '"' &&
+    isOpeningQuote(content, before) &&
+    isClosingQuote(content, after)
+  );
+}
+
+function isOpeningQuote(content: string, index: number): boolean {
+  if (index <= 0) return true;
+  return !/[A-Za-z0-9_]/.test(content[index - 1]!);
+}
+
+function isClosingQuote(content: string, index: number): boolean {
+  if (index + 1 >= content.length) return true;
+  return !/[A-Za-z0-9_]/.test(content[index + 1]!);
 }
 
 function isJsonObject(text: string): boolean {
