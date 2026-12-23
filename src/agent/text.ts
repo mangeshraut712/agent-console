@@ -117,7 +117,7 @@ function outermostJsonObjects(content: string, respectQuotes: boolean): JsonSpan
  * A fallback candidate is a quoted example when neighboring quotes wrap it,
  * including quotes on adjacent lines, or when quotes on the same line sit on
  * both sides of it and those quotes pair up. A quote that closes an earlier
- * same-line value does not hide a real verdict.
+ * value does not hide a real verdict.
  */
 function isQuotedExample(content: string, span: JsonSpan): boolean {
   if (isWrappedByNeighborQuotes(content, span)) return true;
@@ -143,17 +143,46 @@ function isWrappedByNeighborQuotes(content: string, span: JsonSpan): boolean {
     before >= 0 &&
     content[before] === '"' &&
     content[after] === '"' &&
-    !closesSameLinePhrase(content, before)
+    !closesQuotedPhrase(content, before)
   );
 }
 
-function closesSameLinePhrase(content: string, quoteIndex: number): boolean {
+function closesQuotedPhrase(content: string, quoteIndex: number): boolean {
   const lineStart = content.lastIndexOf("\n", quoteIndex - 1) + 1;
-  let quotes = 0;
+  let inString = lineStartsInContinuedString(content, lineStart);
+  let escape = false;
   for (let index = lineStart; index < quoteIndex; index += 1) {
+    const ch = content[index]!;
+    if (inString) {
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escape = true;
+        continue;
+      }
+      if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+  }
+  return inString;
+}
+
+function lineStartsInContinuedString(content: string, lineStart: number): boolean {
+  if (lineStart <= 0) return false;
+  const prevStart = content.lastIndexOf("\n", lineStart - 2) + 1;
+  let quotes = 0;
+  for (let index = prevStart; index < lineStart - 1; index += 1) {
     if (content[index] === '"') quotes += 1;
   }
-  return quotes % 2 === 1;
+  if (quotes % 2 === 0) return false;
+  for (let index = lineStart; index < content.length && content[index] !== "\n"; index += 1) {
+    if (content[index] !== '"') continue;
+    return index > lineStart && !/\s/.test(content[index - 1]!);
+  }
+  return false;
 }
 
 function isJsonObject(text: string): boolean {

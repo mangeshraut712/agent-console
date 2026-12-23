@@ -119,6 +119,15 @@ describe("verdict text", () => {
     expect(extracted.narrative).toContain("nested example cause");
   });
 
+  test("does not accept a quoted example after a multiline quoted phrase closes", () => {
+    const extracted = extractVerdict(
+      `The note said "hello\nthere" "${JSON.stringify(VERDICT)}"`,
+    );
+    expect(extracted.verdict).toBeNull();
+    expect(extracted.narrative).toContain('The note said "hello');
+    expect(extracted.narrative).toContain("likely_cause");
+  });
+
   test("does not accept a quoted example whose wrapping quotes touch a word", () => {
     expect(extractVerdict(`format"\n${JSON.stringify(VERDICT)}\n"`).verdict).toBeNull();
     expect(extractVerdict(`"\n${JSON.stringify(VERDICT)}\n"example`).verdict).toBeNull();
