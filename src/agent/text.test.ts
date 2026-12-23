@@ -59,4 +59,42 @@ describe("verdict text", () => {
     expect(coerceVerdict({ ...VERDICT, confidence: "certain" })).toBeNull();
     expect(coerceVerdict({ ...VERDICT, recommended_action: "   " })).toBeNull();
   });
+
+  test("still extracts a trailing verdict after an unmatched opening brace", () => {
+    const extracted = extractVerdict(`The payload looked like {broken\n${JSON.stringify(VERDICT)}`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toBe("The payload looked like {broken");
+  });
+
+  test("still extracts a verdict when an unmatched brace sits in the narrative", () => {
+    const extracted = extractVerdict(`See {service for context.\nOperator note ${JSON.stringify(VERDICT)}`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("See {service for context.");
+    expect(extracted.narrative).toContain("Operator note");
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
+  test("ignores braces inside quoted strings and unmatched closing braces", () => {
+    const quoted = extractVerdict(`The log said "open { now".\n${JSON.stringify(VERDICT)}`);
+    expect(quoted.verdict).toEqual(VERDICT);
+    expect(quoted.narrative).toBe('The log said "open { now".');
+
+    const strayClose = extractVerdict(`prefix } leftover\n${JSON.stringify(VERDICT)}`);
+    expect(strayClose.verdict).toEqual(VERDICT);
+    expect(strayClose.narrative).toBe("prefix } leftover");
+  });
+
+  test("extracts a verdict that closed before a later unmatched opening brace", () => {
+    const extracted = extractVerdict(`${JSON.stringify(VERDICT)}\nleftover {`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toBe("leftover {");
+  });
+
+  test("prefers the last valid verdict object when several JSON objects appear", () => {
+    const earlier = { ...VERDICT, summary: "Earlier incomplete summary.", likely_cause: "stale cause text" };
+    const extracted = extractVerdict(`${JSON.stringify(earlier)}\nthen\n${JSON.stringify(VERDICT)}`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("then");
+    expect(extracted.narrative).toContain("Earlier incomplete summary.");
+  });
 });

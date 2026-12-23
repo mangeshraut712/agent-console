@@ -30,7 +30,7 @@ export function extractVerdict(content: string): { narrative: string; verdict: V
     return { narrative, verdict };
   }
 
-  const objects = topLevelJsonObjects(content);
+  const objects = balancedJsonObjects(content);
   for (let index = objects.length - 1; index >= 0; index -= 1) {
     const span = objects[index]!;
     const verdict = verdictFromText(span.text);
@@ -80,8 +80,12 @@ interface JsonSpan {
   text: string;
 }
 
-/** Balanced top-level `{...}` spans, ignoring braces that sit inside strings. */
-function topLevelJsonObjects(content: string): JsonSpan[] {
+/**
+ * Balanced `{...}` spans, ignoring braces that sit inside strings.
+ * Nested objects are kept so a stray unmatched `{` in the narrative cannot
+ * hide a later verdict object that still closed cleanly.
+ */
+function balancedJsonObjects(content: string): JsonSpan[] {
   const spans: JsonSpan[] = [];
   let inString = false;
   let escape = false;
@@ -110,9 +114,7 @@ function topLevelJsonObjects(content: string): JsonSpan[] {
     }
     if (ch === "}" && starts.length > 0) {
       const start = starts.pop()!;
-      if (starts.length === 0) {
-        spans.push({ start, end: index + 1, text: content.slice(start, index + 1) });
-      }
+      spans.push({ start, end: index + 1, text: content.slice(start, index + 1) });
     }
   }
   return spans;
