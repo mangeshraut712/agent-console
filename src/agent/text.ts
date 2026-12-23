@@ -30,7 +30,7 @@ export function extractVerdict(content: string): { narrative: string; verdict: V
     return { narrative, verdict };
   }
 
-  const objects = topLevelJsonObjects(content);
+  const objects = outermostJsonObjects(content);
   for (let index = objects.length - 1; index >= 0; index -= 1) {
     const span = objects[index]!;
     const verdict = verdictFromText(span.text);
@@ -80,8 +80,37 @@ interface JsonSpan {
   text: string;
 }
 
-/** Balanced top-level `{...}` spans, ignoring braces that sit inside strings. */
-function topLevelJsonObjects(content: string): JsonSpan[] {
+/**
+ * Closed `{...}` spans that are not nested inside another valid JSON object.
+ * A nested verdict inside a later JSON wrapper must not override a standalone
+ * verdict. A narrative `{` closed by a later `}` is not JSON, so a verdict
+ * inside that span is still a candidate.
+ */
+function outermostJsonObjects(content: string): JsonSpan[] {
+  const spans = balancedJsonObjects(content);
+  return spans.filter(
+    (span) =>
+      !spans.some(
+        (other) => other.start < span.start && other.end > span.end && isJsonObject(other.text),
+      ),
+  );
+}
+
+function isJsonObject(text: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Balanced `{...}` spans, ignoring braces that sit inside strings.
+ * Nested objects are kept so a stray unmatched `{` in the narrative cannot
+ * hide a later verdict object that still closed cleanly.
+ */
+function balancedJsonObjects(content: string): JsonSpan[] {
   const spans: JsonSpan[] = [];
   let inString = false;
   let escape = false;
@@ -110,9 +139,7 @@ function topLevelJsonObjects(content: string): JsonSpan[] {
     }
     if (ch === "}" && starts.length > 0) {
       const start = starts.pop()!;
-      if (starts.length === 0) {
-        spans.push({ start, end: index + 1, text: content.slice(start, index + 1) });
-      }
+      spans.push({ start, end: index + 1, text: content.slice(start, index + 1) });
     }
   }
   return spans;
