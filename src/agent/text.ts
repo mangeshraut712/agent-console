@@ -236,8 +236,9 @@ function closesThenNewQuote(content: string, quoteIndex: number): boolean {
 }
 
 function quoteOpensJsonExample(content: string, quoteIndex: number): boolean {
-  let index = quoteIndex + 1;
-  while (index < content.length && /\s/.test(content[index]!)) index += 1;
+  // A quoted example starts with the object immediately after the quote.
+  // Whitespace between a line-start closer and a real verdict is not an example.
+  const index = quoteIndex + 1;
   if (content[index] !== "{") return false;
   const span = scanBalancedObject(content, index);
   if (!span) return false;

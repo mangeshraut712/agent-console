@@ -166,6 +166,13 @@ describe("verdict text", () => {
     expect(extracted.narrative).not.toContain("likely_cause");
   });
 
+  test("still extracts a verdict after a line-start closer when a stray quote follows", () => {
+    const extracted = extractVerdict(`He said "hello\n" ${JSON.stringify(VERDICT)} "`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('He said "hello');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
   test("still extracts a verdict after a closer when a stray quote follows", () => {
     const extracted = extractVerdict(
       `The log said "timeout\nstatus"open"\n${JSON.stringify(VERDICT)}\n"`,
