@@ -81,16 +81,28 @@ interface JsonSpan {
 }
 
 /**
- * Closed `{...}` spans that are not nested inside another closed object.
- * Nested spans stay out of the candidate list so a later example object cannot
- * override an earlier standalone verdict. An unmatched `{` never closes, so a
- * following verdict is still treated as outermost.
+ * Closed `{...}` spans that are not nested inside another valid JSON object.
+ * A nested verdict inside a later JSON wrapper must not override a standalone
+ * verdict. A narrative `{` closed by a later `}` is not JSON, so a verdict
+ * inside that span is still a candidate.
  */
 function outermostJsonObjects(content: string): JsonSpan[] {
   const spans = balancedJsonObjects(content);
   return spans.filter(
-    (span) => !spans.some((other) => other.start < span.start && other.end > span.end),
+    (span) =>
+      !spans.some(
+        (other) => other.start < span.start && other.end > span.end && isJsonObject(other.text),
+      ),
   );
+}
+
+function isJsonObject(text: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
+  } catch {
+    return false;
+  }
 }
 
 /**

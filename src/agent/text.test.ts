@@ -120,4 +120,22 @@ describe("verdict text", () => {
     expect(extracted.narrative).toContain("The payload looked like {broken");
     expect(extracted.narrative).toContain("after");
   });
+
+  test("still extracts a verdict enclosed by a later non-JSON closing brace", () => {
+    const extracted = extractVerdict(`prefix { oops\n${JSON.stringify(VERDICT)}\nsuffix }`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("prefix { oops");
+    expect(extracted.narrative).toContain("suffix }");
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
+  test("prefers a later verdict enclosed by a non-JSON brace pair over an earlier verdict", () => {
+    const earlier = { ...VERDICT, likely_cause: "stale cause text", summary: "Earlier summary." };
+    const extracted = extractVerdict(
+      `${JSON.stringify(earlier)}\nprefix { oops\n${JSON.stringify(VERDICT)}\nsuffix }`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("stale cause text");
+    expect(extracted.narrative).toContain("prefix { oops");
+  });
 });
