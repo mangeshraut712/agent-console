@@ -145,6 +145,19 @@ describe("verdict text", () => {
     expect(extracted.narrative).not.toContain("likely_cause");
   });
 
+  test("does not accept a line-start quoted example after an unmatched quote", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `${JSON.stringify(VERDICT)}\nThe log said "timeout\n"${JSON.stringify(example)} see notes"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("quoted example cause");
+  });
+
   test("still extracts a verdict after a continued quote closes at the start of a line", () => {
     const extracted = extractVerdict(`He said "hello\n" ${JSON.stringify(VERDICT)} "done"`);
     expect(extracted.verdict).toEqual(VERDICT);

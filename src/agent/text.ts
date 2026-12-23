@@ -223,6 +223,7 @@ function lineContinuesString(content: string, lineStart: number): boolean {
   for (let index = lineStart; index < content.length && content[index] !== "\n"; index += 1) {
     if (content[index] !== '"') continue;
     if (lineHasLaterQuote(content, index) && !closesThenNewQuote(content, index)) return false;
+    if (index === lineStart && quoteOpensJsonExample(content, index)) return false;
     return index === lineStart || !/\s/.test(content[index - 1]!);
   }
   return false;
@@ -232,6 +233,21 @@ function closesThenNewQuote(content: string, quoteIndex: number): boolean {
   let index = quoteIndex + 1;
   while (index < content.length && (content[index] === " " || content[index] === "\t")) index += 1;
   return content[index] === '"' || content[index] === "{";
+}
+
+function quoteOpensJsonExample(content: string, quoteIndex: number): boolean {
+  let index = quoteIndex + 1;
+  while (index < content.length && /\s/.test(content[index]!)) index += 1;
+  if (content[index] !== "{") return false;
+  const span = scanBalancedObject(content, index);
+  if (!span) return false;
+  const lineEndIndex = content.indexOf("\n", span.end);
+  const lineEnd = lineEndIndex === -1 ? content.length : lineEndIndex;
+  for (let after = span.end; after < lineEnd; after += 1) {
+    if (content[after] !== '"') continue;
+    return after + 1 >= content.length || !/[A-Za-z0-9_]/.test(content[after + 1]!);
+  }
+  return false;
 }
 
 function lineHasLaterQuote(content: string, quoteIndex: number): boolean {
