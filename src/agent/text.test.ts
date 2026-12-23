@@ -97,4 +97,27 @@ describe("verdict text", () => {
     expect(extracted.narrative).toContain("then");
     expect(extracted.narrative).toContain("Earlier incomplete summary.");
   });
+
+  test("does not let a nested verdict inside a later object override a standalone verdict", () => {
+    const nested = {
+      ...VERDICT,
+      likely_cause: "nested example cause",
+      summary: "Nested example summary.",
+    };
+    const extracted = extractVerdict(
+      `${JSON.stringify(VERDICT)}\nexample wrapper ${JSON.stringify({ note: "see", example: nested })}`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("example wrapper");
+    expect(extracted.narrative).toContain("nested example cause");
+  });
+
+  test("still extracts a verdict after an unmatched brace even when a later wrapper follows", () => {
+    const extracted = extractVerdict(
+      `The payload looked like {broken\n${JSON.stringify(VERDICT)}\n${JSON.stringify({ note: "after" })}`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("The payload looked like {broken");
+    expect(extracted.narrative).toContain("after");
+  });
 });

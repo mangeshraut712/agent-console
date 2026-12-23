@@ -30,7 +30,7 @@ export function extractVerdict(content: string): { narrative: string; verdict: V
     return { narrative, verdict };
   }
 
-  const objects = balancedJsonObjects(content);
+  const objects = outermostJsonObjects(content);
   for (let index = objects.length - 1; index >= 0; index -= 1) {
     const span = objects[index]!;
     const verdict = verdictFromText(span.text);
@@ -78,6 +78,19 @@ interface JsonSpan {
   start: number;
   end: number;
   text: string;
+}
+
+/**
+ * Closed `{...}` spans that are not nested inside another closed object.
+ * Nested spans stay out of the candidate list so a later example object cannot
+ * override an earlier standalone verdict. An unmatched `{` never closes, so a
+ * following verdict is still treated as outermost.
+ */
+function outermostJsonObjects(content: string): JsonSpan[] {
+  const spans = balancedJsonObjects(content);
+  return spans.filter(
+    (span) => !spans.some((other) => other.start < span.start && other.end > span.end),
+  );
 }
 
 /**
