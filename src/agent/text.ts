@@ -111,15 +111,54 @@ function isJsonObject(text: string): boolean {
  * hide a later verdict object that still closed cleanly.
  * Each `{` is scanned on its own so an unmatched narrative quote cannot
  * swallow a later object that still closed cleanly.
+ * Closed narrative quotes still hide braces, including a quoted JSON example.
  */
 function balancedJsonObjects(content: string): JsonSpan[] {
   const spans: JsonSpan[] = [];
   for (let index = 0; index < content.length; index += 1) {
-    if (content[index] !== "{") continue;
+    const ch = content[index]!;
+    if (ch === '"') {
+      const closedEnd = closedNarrativeQuoteEnd(content, index);
+      if (closedEnd !== null) {
+        index = closedEnd - 1;
+        continue;
+      }
+      continue;
+    }
+    if (ch !== "{") continue;
     const span = scanBalancedObject(content, index);
     if (span) spans.push(span);
   }
   return spans;
+}
+
+/**
+ * End index (exclusive) of a closed narrative quote starting at `start`.
+ * Returns null when the quote is unmatched, so a later `{...}` verdict stays
+ * visible. A quoted JSON object counts as closed when the matching `"` follows
+ * that object.
+ */
+function closedNarrativeQuoteEnd(content: string, start: number): number | null {
+  let escape = false;
+  for (let index = start + 1; index < content.length; index += 1) {
+    const ch = content[index]!;
+    if (escape) {
+      escape = false;
+      continue;
+    }
+    if (ch === "\\") {
+      escape = true;
+      continue;
+    }
+    if (ch === '"') return index + 1;
+    if (ch !== "{") continue;
+    const span = scanBalancedObject(content, index);
+    if (!span || !isJsonObject(span.text)) return null;
+    let after = span.end;
+    while (after < content.length && /\s/.test(content[after]!)) after += 1;
+    return content[after] === '"' ? after + 1 : null;
+  }
+  return null;
 }
 
 function scanBalancedObject(content: string, start: number): JsonSpan | null {

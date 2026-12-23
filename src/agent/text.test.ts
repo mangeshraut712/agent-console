@@ -90,6 +90,27 @@ describe("verdict text", () => {
     expect(extracted.narrative).toBe('The log said "timeout acquiring connection');
   });
 
+  test("does not accept a quoted example verdict as the investigation verdict", () => {
+    const extracted = extractVerdict(`The format is "${JSON.stringify(VERDICT)}"`);
+    expect(extracted.verdict).toBeNull();
+    expect(extracted.narrative).toContain("The format is");
+    expect(extracted.narrative).toContain("likely_cause");
+  });
+
+  test("keeps a real verdict when a quoted example verdict follows it", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `${JSON.stringify(VERDICT)}\nThe runbook example is "${JSON.stringify(example)}".`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("The runbook example is");
+    expect(extracted.narrative).toContain("quoted example cause");
+  });
+
   test("still extracts a verdict when an unmatched quote sits on the same line", () => {
     const extracted = extractVerdict(`The log said "timeout ${JSON.stringify(VERDICT)}`);
     expect(extracted.verdict).toEqual(VERDICT);
