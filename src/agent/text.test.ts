@@ -195,6 +195,19 @@ describe("verdict text", () => {
     expect(extracted.narrative).toContain("quoted example cause");
   });
 
+  test("does not accept an inline quoted example after an unmatched quote", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `${JSON.stringify(VERDICT)}\nThe log said "timeout\nThe format is "${JSON.stringify(example)} see notes"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("quoted example cause");
+  });
+
   test("does not accept a quoted example verdict that has trailing text", () => {
     const extracted = extractVerdict(`The format is "${JSON.stringify(VERDICT)} see notes"`);
     expect(extracted.verdict).toBeNull();

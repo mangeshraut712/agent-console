@@ -114,7 +114,9 @@ function outermostJsonObjects(content: string, respectQuotes: boolean): JsonSpan
   // quoted-example filter there only for wrapped objects, so a real verdict
   // between closed phrases is kept. The fallback still uses the wider check.
   return outermost.filter((span) =>
-    respectQuotes ? !isWrappedByNeighborQuotes(content, span) : !isQuotedExample(content, span),
+    respectQuotes
+      ? !isWrappedByNeighborQuotes(content, span) && !isSameLineQuotedExample(content, span)
+      : !isQuotedExample(content, span),
   );
 }
 
@@ -137,6 +139,18 @@ function isQuotedExample(content: string, span: JsonSpan): boolean {
     else if (index >= span.end) after += 1;
   }
   return before > 0 && after > 0 && (before + after) % 2 === 0;
+}
+
+function isSameLineQuotedExample(content: string, span: JsonSpan): boolean {
+  let before = span.start - 1;
+  while (before >= 0 && /\s/.test(content[before]!)) before -= 1;
+  if (before < 0 || content[before] !== '"' || closesQuotedPhrase(content, before)) return false;
+  const lineEndIndex = content.indexOf("\n", span.end);
+  const lineEnd = lineEndIndex === -1 ? content.length : lineEndIndex;
+  for (let index = span.end; index < lineEnd; index += 1) {
+    if (content[index] === '"') return true;
+  }
+  return false;
 }
 
 function isWrappedByNeighborQuotes(content: string, span: JsonSpan): boolean {
