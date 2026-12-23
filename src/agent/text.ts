@@ -223,7 +223,7 @@ function lineContinuesString(content: string, lineStart: number): boolean {
   for (let index = lineStart; index < content.length && content[index] !== "\n"; index += 1) {
     if (content[index] !== '"') continue;
     if (lineHasLaterQuote(content, index) && !closesThenNewQuote(content, index)) return false;
-    return index > lineStart && !/\s/.test(content[index - 1]!);
+    return index === lineStart || !/\s/.test(content[index - 1]!);
   }
   return false;
 }
