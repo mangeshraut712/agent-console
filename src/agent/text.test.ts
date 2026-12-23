@@ -120,12 +120,16 @@ describe("verdict text", () => {
   });
 
   test("does not accept a quoted example after a multiline quoted phrase closes", () => {
-    const extracted = extractVerdict(
-      `The note said "hello\nthere" "${JSON.stringify(VERDICT)}"`,
+    const sameLine = extractVerdict(`The note said "hello\nthere" "${JSON.stringify(VERDICT)}"`);
+    expect(sameLine.verdict).toBeNull();
+    expect(sameLine.narrative).toContain('The note said "hello');
+    expect(sameLine.narrative).toContain("likely_cause");
+
+    const nextLine = extractVerdict(
+      `The note said "hello\nthere"\nformat"\n${JSON.stringify(VERDICT)}\n"`,
     );
-    expect(extracted.verdict).toBeNull();
-    expect(extracted.narrative).toContain('The note said "hello');
-    expect(extracted.narrative).toContain("likely_cause");
+    expect(nextLine.verdict).toBeNull();
+    expect(nextLine.narrative).toContain('The note said "hello');
   });
 
   test("does not accept a quoted example whose wrapping quotes touch a word", () => {

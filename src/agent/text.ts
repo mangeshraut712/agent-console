@@ -171,13 +171,36 @@ function closesQuotedPhrase(content: string, quoteIndex: number): boolean {
 }
 
 function lineStartsInContinuedString(content: string, lineStart: number): boolean {
-  if (lineStart <= 0) return false;
-  const prevStart = content.lastIndexOf("\n", lineStart - 2) + 1;
-  let quotes = 0;
-  for (let index = prevStart; index < lineStart - 1; index += 1) {
-    if (content[index] === '"') quotes += 1;
+  let inString = false;
+  let escape = false;
+  for (let index = 0; index < lineStart; index += 1) {
+    const ch = content[index]!;
+    if (ch === "\n") {
+      if (inString && !lineContinuesString(content, index + 1)) inString = false;
+      escape = false;
+      continue;
+    }
+    if (inString) {
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escape = true;
+        continue;
+      }
+      if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
   }
-  if (quotes % 2 === 0) return false;
+  return inString;
+}
+
+function lineContinuesString(content: string, lineStart: number): boolean {
+  let cursor = lineStart;
+  while (cursor < content.length && (content[cursor] === " " || content[cursor] === "\t")) cursor += 1;
+  if (content[cursor] === "{") return true;
   for (let index = lineStart; index < content.length && content[index] !== "\n"; index += 1) {
     if (content[index] !== '"') continue;
     return index > lineStart && !/\s/.test(content[index - 1]!);
