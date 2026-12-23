@@ -30,16 +30,33 @@ export function extractVerdict(content: string): { narrative: string; verdict: V
     return { narrative, verdict };
   }
 
-  const objects = outermostJsonObjects(content);
+  const quoted = verdictFromObjects(content, outermostJsonObjects(content, true));
+  // An unmatched narrative quote hides later braces from the quote-aware scan.
+  // Retry without that quote state, but ignore objects that sit inside a
+  // balanced pair of narrative quotes so a quoted example is still not a verdict.
+  const recovered = verdictFromObjects(content, outermostJsonObjects(content, false));
+  // A spaced line-start object can be accepted first while the quote after it
+  // hides a later bare verdict. Keep that later verdict when fallback finds it
+  // and the quoted-example filter did not reject it.
+  if (quoted && recovered && recovered.start > quoted.start) return recovered;
+  if (quoted) return quoted;
+  if (recovered) return recovered;
+
+  return { narrative: content.trim(), verdict: null };
+}
+
+function verdictFromObjects(
+  content: string,
+  objects: JsonSpan[],
+): { narrative: string; verdict: Verdict; start: number } | null {
   for (let index = objects.length - 1; index >= 0; index -= 1) {
     const span = objects[index]!;
     const verdict = verdictFromText(span.text);
     if (!verdict) continue;
     const narrative = `${content.slice(0, span.start)}${content.slice(span.end)}`.trim();
-    return { narrative, verdict };
+    return { narrative, verdict, start: span.start };
   }
-
-  return { narrative: content.trim(), verdict: null };
+  return null;
 }
 
 export function coerceVerdict(value: unknown): Verdict | null {
@@ -86,14 +103,163 @@ interface JsonSpan {
  * verdict. A narrative `{` closed by a later `}` is not JSON, so a verdict
  * inside that span is still a candidate.
  */
-function outermostJsonObjects(content: string): JsonSpan[] {
-  const spans = balancedJsonObjects(content);
-  return spans.filter(
+function outermostJsonObjects(content: string, respectQuotes: boolean): JsonSpan[] {
+  const spans = balancedJsonObjects(content, respectQuotes);
+  // Nesting is checked against every balanced object, including a quoted
+  // wrapper. Dropping that wrapper first would promote a nested example
+  // verdict to a standalone candidate.
+  const outermost = spans.filter(
     (span) =>
       !spans.some(
         (other) => other.start < span.start && other.end > span.end && isJsonObject(other.text),
       ),
   );
+  // The quote-aware scan already hides braces inside closed strings. Apply the
+  // quoted-example filter there only for wrapped objects, so a real verdict
+  // between closed phrases is kept. The fallback still uses the wider check.
+  return outermost.filter((span) =>
+    respectQuotes
+      ? !isWrappedByNeighborQuotes(content, span) && !isSameLineQuotedExample(content, span)
+      : !isQuotedExample(content, span),
+  );
+}
+
+/**
+ * A fallback candidate is a quoted example when neighboring quotes wrap it,
+ * including quotes on adjacent lines, or when quotes on the same line sit on
+ * both sides of it and those quotes pair up. A quote that closes an earlier
+ * value does not hide a real verdict.
+ */
+function isQuotedExample(content: string, span: JsonSpan): boolean {
+  if (isWrappedByNeighborQuotes(content, span)) return true;
+  const lineStart = content.lastIndexOf("\n", span.start - 1) + 1;
+  const lineEndIndex = content.indexOf("\n", span.end);
+  const lineEnd = lineEndIndex === -1 ? content.length : lineEndIndex;
+  let before = 0;
+  let after = 0;
+  for (let index = lineStart; index < lineEnd; index += 1) {
+    if (content[index] !== '"') continue;
+    if (index < span.start) before += 1;
+    else if (index >= span.end) after += 1;
+  }
+  return before > 0 && after > 0 && (before + after) % 2 === 0;
+}
+
+function isSameLineQuotedExample(content: string, span: JsonSpan): boolean {
+  let before = span.start - 1;
+  while (before >= 0 && /\s/.test(content[before]!)) before -= 1;
+  if (before < 0 || content[before] !== '"' || closesQuotedPhrase(content, before)) return false;
+  const lineEndIndex = content.indexOf("\n", span.end);
+  const lineEnd = lineEndIndex === -1 ? content.length : lineEndIndex;
+  for (let index = span.end; index < lineEnd; index += 1) {
+    if (content[index] === '"') return true;
+  }
+  return false;
+}
+
+function isWrappedByNeighborQuotes(content: string, span: JsonSpan): boolean {
+  let before = span.start - 1;
+  while (before >= 0 && /\s/.test(content[before]!)) before -= 1;
+  let after = span.end;
+  while (after < content.length && /\s/.test(content[after]!)) after += 1;
+  return (
+    before >= 0 &&
+    content[before] === '"' &&
+    content[after] === '"' &&
+    !closesQuotedPhrase(content, before)
+  );
+}
+
+function closesQuotedPhrase(content: string, quoteIndex: number): boolean {
+  const lineStart = content.lastIndexOf("\n", quoteIndex - 1) + 1;
+  let inString = lineStartsInContinuedString(content, lineStart);
+  let escape = false;
+  for (let index = lineStart; index < quoteIndex; index += 1) {
+    const ch = content[index]!;
+    if (inString) {
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escape = true;
+        continue;
+      }
+      if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+  }
+  return inString;
+}
+
+function lineStartsInContinuedString(content: string, lineStart: number): boolean {
+  let inString = false;
+  let escape = false;
+  for (let index = 0; index < lineStart; index += 1) {
+    const ch = content[index]!;
+    if (ch === "\n") {
+      if (inString && !lineContinuesString(content, index + 1)) inString = false;
+      escape = false;
+      continue;
+    }
+    if (inString) {
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escape = true;
+        continue;
+      }
+      if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+  }
+  return inString;
+}
+
+function lineContinuesString(content: string, lineStart: number): boolean {
+  let cursor = lineStart;
+  while (cursor < content.length && (content[cursor] === " " || content[cursor] === "\t")) cursor += 1;
+  if (content[cursor] === "{") return true;
+  for (let index = lineStart; index < content.length && content[index] !== "\n"; index += 1) {
+    if (content[index] !== '"') continue;
+    if (lineHasLaterQuote(content, index) && !closesThenNewQuote(content, index)) return false;
+    if (index === lineStart && quoteOpensJsonExample(content, index)) return false;
+    return index === lineStart || !/\s/.test(content[index - 1]!);
+  }
+  return false;
+}
+
+function closesThenNewQuote(content: string, quoteIndex: number): boolean {
+  let index = quoteIndex + 1;
+  while (index < content.length && (content[index] === " " || content[index] === "\t")) index += 1;
+  return content[index] === '"' || content[index] === "{";
+}
+
+function quoteOpensJsonExample(content: string, quoteIndex: number): boolean {
+  // A quoted example starts with the object immediately after the quote.
+  // Whitespace between a line-start closer and a real verdict is not an example.
+  const index = quoteIndex + 1;
+  if (content[index] !== "{") return false;
+  const span = scanBalancedObject(content, index);
+  if (!span) return false;
+  const lineEndIndex = content.indexOf("\n", span.end);
+  const lineEnd = lineEndIndex === -1 ? content.length : lineEndIndex;
+  for (let after = span.end; after < lineEnd; after += 1) {
+    if (content[after] !== '"') continue;
+    return after + 1 >= content.length || !/[A-Za-z0-9_]/.test(content[after + 1]!);
+  }
+  return false;
+}
+
+function lineHasLaterQuote(content: string, quoteIndex: number): boolean {
+  for (let index = quoteIndex + 1; index < content.length && content[index] !== "\n"; index += 1) {
+    if (content[index] === '"') return true;
+  }
+  return false;
 }
 
 function isJsonObject(text: string): boolean {
@@ -109,13 +275,48 @@ function isJsonObject(text: string): boolean {
  * Balanced `{...}` spans, ignoring braces that sit inside strings.
  * Nested objects are kept so a stray unmatched `{` in the narrative cannot
  * hide a later verdict object that still closed cleanly.
+ * Each `{` is scanned on its own so an unmatched narrative quote cannot
+ * swallow a later object that still closed cleanly.
+ * Closed narrative quotes still hide braces, including a quoted JSON example.
  */
-function balancedJsonObjects(content: string): JsonSpan[] {
+function balancedJsonObjects(content: string, respectQuotes: boolean): JsonSpan[] {
   const spans: JsonSpan[] = [];
+  for (let index = 0; index < content.length; index += 1) {
+    if (content[index] !== "{") continue;
+    if (respectQuotes && isInsideQuotedString(content, index)) continue;
+    const span = scanBalancedObject(content, index);
+    if (span) spans.push(span);
+  }
+  return spans;
+}
+
+function isInsideQuotedString(content: string, position: number): boolean {
   let inString = false;
   let escape = false;
-  const starts: number[] = [];
-  for (let index = 0; index < content.length; index += 1) {
+  for (let index = 0; index < position; index += 1) {
+    const ch = content[index]!;
+    if (inString) {
+      if (escape) {
+        escape = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escape = true;
+        continue;
+      }
+      if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+  }
+  return inString;
+}
+
+function scanBalancedObject(content: string, start: number): JsonSpan | null {
+  let depth = 0;
+  let inString = false;
+  let escape = false;
+  for (let index = start; index < content.length; index += 1) {
     const ch = content[index]!;
     if (inString) {
       if (escape) {
@@ -134,15 +335,17 @@ function balancedJsonObjects(content: string): JsonSpan[] {
       continue;
     }
     if (ch === "{") {
-      starts.push(index);
+      depth += 1;
       continue;
     }
-    if (ch === "}" && starts.length > 0) {
-      const start = starts.pop()!;
-      spans.push({ start, end: index + 1, text: content.slice(start, index + 1) });
+    if (ch === "}") {
+      depth -= 1;
+      if (depth === 0) {
+        return { start, end: index + 1, text: content.slice(start, index + 1) };
+      }
     }
   }
-  return spans;
+  return null;
 }
 
 function stringField(value: unknown): string {

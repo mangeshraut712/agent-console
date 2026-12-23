@@ -84,6 +84,271 @@ describe("verdict text", () => {
     expect(strayClose.narrative).toBe("prefix } leftover");
   });
 
+  test("still extracts a trailing verdict after an unmatched narrative quote", () => {
+    const extracted = extractVerdict(`The log said "timeout acquiring connection\n${JSON.stringify(VERDICT)}`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toBe('The log said "timeout acquiring connection');
+  });
+
+  test("does not accept a quoted example verdict as the investigation verdict", () => {
+    const extracted = extractVerdict(`The format is "${JSON.stringify(VERDICT)}"`);
+    expect(extracted.verdict).toBeNull();
+    expect(extracted.narrative).toContain("The format is");
+    expect(extracted.narrative).toContain("likely_cause");
+  });
+
+  test("does not accept a quoted example whose quotes sit on neighboring lines", () => {
+    const compact = extractVerdict(`The format is "\n${JSON.stringify(VERDICT)}\n"`);
+    expect(compact.verdict).toBeNull();
+    expect(compact.narrative).toContain("The format is");
+
+    const pretty = extractVerdict(`The format is "\n${JSON.stringify(VERDICT, null, 2)}\n"`);
+    expect(pretty.verdict).toBeNull();
+    expect(pretty.narrative).toContain("The format is");
+  });
+
+  test("does not accept a nested verdict from a quoted JSON wrapper", () => {
+    const nested = {
+      ...VERDICT,
+      likely_cause: "nested example cause",
+      summary: "Nested example summary.",
+    };
+    const wrapper = JSON.stringify({ note: "see", example: nested }, null, 2);
+    const extracted = extractVerdict(`The format is "\n${wrapper}\n"`);
+    expect(extracted.verdict).toBeNull();
+    expect(extracted.narrative).toContain("nested example cause");
+  });
+
+  test("does not accept a quoted example after a multiline quoted phrase closes", () => {
+    const sameLine = extractVerdict(`The note said "hello\nthere" "${JSON.stringify(VERDICT)}"`);
+    expect(sameLine.verdict).toBeNull();
+    expect(sameLine.narrative).toContain('The note said "hello');
+    expect(sameLine.narrative).toContain("likely_cause");
+
+    const nextLine = extractVerdict(
+      `The note said "hello\nthere"\nformat"\n${JSON.stringify(VERDICT)}\n"`,
+    );
+    expect(nextLine.verdict).toBeNull();
+    expect(nextLine.narrative).toContain('The note said "hello');
+
+    const continued = extractVerdict(`He said "hello\nthere"\n${JSON.stringify(VERDICT)}\n"`);
+    expect(continued.verdict).toEqual(VERDICT);
+    expect(continued.narrative).toContain('He said "hello');
+    expect(continued.narrative).not.toContain("likely_cause");
+  });
+
+  test("still extracts a compact verdict between closed quoted phrases", () => {
+    const extracted = extractVerdict(`"open" ${JSON.stringify(VERDICT)} "done"`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('"open"');
+    expect(extracted.narrative).toContain('"done"');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
+  test("does not accept a line-start quoted example after an unmatched quote", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `${JSON.stringify(VERDICT)}\nThe log said "timeout\n"${JSON.stringify(example)} see notes"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("quoted example cause");
+  });
+
+  test("still extracts a verdict after a continued quote closes at the start of a line", () => {
+    const extracted = extractVerdict(`He said "hello\n" ${JSON.stringify(VERDICT)} "done"`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('He said "hello');
+    expect(extracted.narrative).toContain('"done"');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
+  test("still extracts a verdict after a line-start closer when a stray quote follows", () => {
+    const extracted = extractVerdict(`He said "hello\n" ${JSON.stringify(VERDICT)} "`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('He said "hello');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
+  test("still extracts a later bare verdict after a spaced quoted object", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `The log said "timeout\n" ${JSON.stringify(example)} "\n${JSON.stringify(VERDICT)}`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("quoted example cause");
+    expect(extracted.narrative).not.toContain("The upstream certificate expired.");
+  });
+
+  test("does not let a later quoted example replace an earlier real verdict", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `He said "hello\n" ${JSON.stringify(VERDICT)}\n"\n${JSON.stringify(example)}\n"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("quoted example cause");
+    expect(extracted.narrative).not.toContain("The upstream certificate expired.");
+  });
+
+  test("does not accept a quoted example after a line-start quoted object", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `The log said "timeout\n" {"note":"x"} "\n${JSON.stringify(example)}\n"`,
+    );
+    expect(extracted.verdict).toBeNull();
+    expect(extracted.narrative).toContain("quoted example cause");
+  });
+
+  test("still extracts a verdict after a closer when a stray quote follows", () => {
+    const extracted = extractVerdict(
+      `The log said "timeout\nstatus"open"\n${JSON.stringify(VERDICT)}\n"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('status"open"');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
+  test("still extracts a verdict after a word-adjacent closed value and a later quote", () => {
+    const extracted = extractVerdict(
+      `The log said "timeout\nstatus"open"\n${JSON.stringify(VERDICT)}\n"done"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('status"open"');
+    expect(extracted.narrative).toContain('"done"');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
+  test("does not accept a quoted example whose wrapping quotes touch a word", () => {
+    expect(extractVerdict(`format"\n${JSON.stringify(VERDICT)}\n"`).verdict).toBeNull();
+    expect(extractVerdict(`"\n${JSON.stringify(VERDICT)}\n"example`).verdict).toBeNull();
+    expect(extractVerdict(`format"\n${JSON.stringify(VERDICT, null, 2)}\n"example`).verdict).toBeNull();
+  });
+
+  test("still extracts a verdict between a quoted value and a later quoted phrase", () => {
+    const extracted = extractVerdict(
+      `The log said "timeout\nstatus "open"\n${JSON.stringify(VERDICT)}\n"done"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('The log said "timeout');
+    expect(extracted.narrative).toContain('status "open"');
+    expect(extracted.narrative).toContain('"done"');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
+  test("keeps a real verdict when a quoted example verdict follows it", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `${JSON.stringify(VERDICT)}\nThe runbook example is "${JSON.stringify(example)}".`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("The runbook example is");
+    expect(extracted.narrative).toContain("quoted example cause");
+  });
+
+  test("does not accept an inline quoted example after an unmatched quote", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `${JSON.stringify(VERDICT)}\nThe log said "timeout\nThe format is "${JSON.stringify(example)} see notes"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("quoted example cause");
+  });
+
+  test("does not accept a quoted example verdict that has trailing text", () => {
+    const extracted = extractVerdict(`The format is "${JSON.stringify(VERDICT)} see notes"`);
+    expect(extracted.verdict).toBeNull();
+    expect(extracted.narrative).toContain("see notes");
+  });
+
+  test("keeps a later quoted example hidden after a closed quote that contains a brace", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `The log said "open { now".\nThe example is "${JSON.stringify(example)}".`,
+    );
+    expect(extracted.verdict).toBeNull();
+    expect(extracted.narrative).toContain('The log said "open { now".');
+  });
+
+  test("still extracts a bare verdict that is followed by a quote", () => {
+    const extracted = extractVerdict(`${JSON.stringify(VERDICT)}"`);
+    expect(extracted.verdict).toEqual(VERDICT);
+  });
+
+  test("still extracts a verdict between an unmatched quote and a later quoted phrase", () => {
+    const extracted = extractVerdict(`He said "hello\n${JSON.stringify(VERDICT)}\nThen "done"`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('He said "hello');
+    expect(extracted.narrative).toContain('Then "done"');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
+  test("still extracts a verdict when unmatched quotes surround it on other lines", () => {
+    const extracted = extractVerdict(
+      `He said "hello\n${JSON.stringify(VERDICT)}\nThen "done" and "more`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('He said "hello');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
+  test("still extracts a verdict when a later quoted phrase starts with punctuation", () => {
+    const extracted = extractVerdict(`He said "hello\n${JSON.stringify(VERDICT)}\nCheck ".env"`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('Check ".env"');
+  });
+
+  test("does not accept a quoted example verdict followed by punctuation or a letter", () => {
+    expect(extractVerdict(`The format is "${JSON.stringify(VERDICT)}"(example)`).verdict).toBeNull();
+    expect(extractVerdict(`The format is "${JSON.stringify(VERDICT)}"example`).verdict).toBeNull();
+  });
+
+  test("keeps a real verdict when a quoted example is followed by punctuation", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `${JSON.stringify(VERDICT)}\nExample: "${JSON.stringify(example)}"(see notes)`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("quoted example cause");
+  });
+
+  test("still extracts a verdict when an unmatched quote sits on the same line", () => {
+    const extracted = extractVerdict(`The log said "timeout ${JSON.stringify(VERDICT)}`);
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain('The log said "timeout');
+    expect(extracted.narrative).not.toContain("likely_cause");
+  });
+
   test("extracts a verdict that closed before a later unmatched opening brace", () => {
     const extracted = extractVerdict(`${JSON.stringify(VERDICT)}\nleftover {`);
     expect(extracted.verdict).toEqual(VERDICT);
