@@ -173,6 +173,20 @@ describe("verdict text", () => {
     expect(extracted.narrative).not.toContain("likely_cause");
   });
 
+  test("still extracts a later bare verdict after a spaced quoted object", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `The log said "timeout\n" ${JSON.stringify(example)} "\n${JSON.stringify(VERDICT)}\n"`,
+    );
+    expect(extracted.verdict).toEqual(VERDICT);
+    expect(extracted.narrative).toContain("quoted example cause");
+    expect(extracted.narrative).not.toContain("The upstream certificate expired.");
+  });
+
   test("still extracts a verdict after a closer when a stray quote follows", () => {
     const extracted = extractVerdict(
       `The log said "timeout\nstatus"open"\n${JSON.stringify(VERDICT)}\n"`,

@@ -31,11 +31,14 @@ export function extractVerdict(content: string): { narrative: string; verdict: V
   }
 
   const quoted = verdictFromObjects(content, outermostJsonObjects(content, true));
-  if (quoted) return quoted;
   // An unmatched narrative quote hides later braces from the quote-aware scan.
   // Retry without that quote state, but ignore objects that sit inside a
   // balanced pair of narrative quotes so a quoted example is still not a verdict.
   const recovered = verdictFromObjects(content, outermostJsonObjects(content, false));
+  // A spaced line-start object can be accepted first while the quote after it
+  // hides a later bare verdict. Keep that later verdict when fallback finds it.
+  if (quoted && recovered && recovered.start > quoted.start) return recovered;
+  if (quoted) return quoted;
   if (recovered) return recovered;
 
   return { narrative: content.trim(), verdict: null };
@@ -44,13 +47,13 @@ export function extractVerdict(content: string): { narrative: string; verdict: V
 function verdictFromObjects(
   content: string,
   objects: JsonSpan[],
-): { narrative: string; verdict: Verdict } | null {
+): { narrative: string; verdict: Verdict; start: number } | null {
   for (let index = objects.length - 1; index >= 0; index -= 1) {
     const span = objects[index]!;
     const verdict = verdictFromText(span.text);
     if (!verdict) continue;
     const narrative = `${content.slice(0, span.start)}${content.slice(span.end)}`.trim();
-    return { narrative, verdict };
+    return { narrative, verdict, start: span.start };
   }
   return null;
 }
@@ -162,8 +165,32 @@ function isWrappedByNeighborQuotes(content: string, span: JsonSpan): boolean {
     before >= 0 &&
     content[before] === '"' &&
     content[after] === '"' &&
-    !closesQuotedPhrase(content, before)
+    !closesQuotedPhrase(content, before) &&
+    !closesQuotedObject(content, before)
   );
+}
+
+/**
+ * A quote that closes a quoted JSON object is not the opener of the next
+ * object. Without this, a later bare verdict between that closer and a
+ * trailing quote looks wrapped and is dropped.
+ */
+function closesQuotedObject(content: string, quoteIndex: number): boolean {
+  let end = quoteIndex - 1;
+  while (end >= 0 && /\s/.test(content[end]!)) end -= 1;
+  if (end < 0 || content[end] !== "}") return false;
+  const close = end + 1;
+  for (let start = end; start >= 0; start -= 1) {
+    if (content[start] !== "{") continue;
+    const span = scanBalancedObject(content, start);
+    if (!span || span.end !== close) continue;
+    let before = span.start - 1;
+    while (before >= 0 && /\s/.test(content[before]!)) before -= 1;
+    if (before < 0 || content[before] !== '"') return false;
+    const lineStart = content.lastIndexOf("\n", before - 1) + 1;
+    return content.slice(lineStart, before).trim() === "";
+  }
+  return false;
 }
 
 function closesQuotedPhrase(content: string, quoteIndex: number): boolean {
