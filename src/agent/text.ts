@@ -119,15 +119,16 @@ function balancedJsonObjects(content: string): JsonSpan[] {
     const ch = content[index]!;
     if (ch === '"') {
       const closedEnd = closedNarrativeQuoteEnd(content, index);
-      if (closedEnd !== null) {
-        index = closedEnd - 1;
-        continue;
-      }
+      if (closedEnd !== null) index = closedEnd - 1;
       continue;
     }
     if (ch !== "{") continue;
     const span = scanBalancedObject(content, index);
-    if (span) spans.push(span);
+    if (!span) continue;
+    spans.push(span);
+    // Valid JSON owns its inner quotes and braces. Invalid spans stay open so a
+    // later verdict inside a narrative brace pair can still be found.
+    if (isJsonObject(span.text)) index = span.end - 1;
   }
   return spans;
 }
@@ -135,8 +136,7 @@ function balancedJsonObjects(content: string): JsonSpan[] {
 /**
  * End index (exclusive) of a closed narrative quote starting at `start`.
  * Returns null when the quote is unmatched, so a later `{...}` verdict stays
- * visible. A quoted JSON object counts as closed when the matching `"` follows
- * that object.
+ * visible. Quoted JSON may include trailing text before the closing quote.
  */
 function closedNarrativeQuoteEnd(content: string, start: number): number | null {
   let escape = false;
@@ -153,10 +153,7 @@ function closedNarrativeQuoteEnd(content: string, start: number): number | null 
     if (ch === '"') return index + 1;
     if (ch !== "{") continue;
     const span = scanBalancedObject(content, index);
-    if (!span || !isJsonObject(span.text)) return null;
-    let after = span.end;
-    while (after < content.length && /\s/.test(content[after]!)) after += 1;
-    return content[after] === '"' ? after + 1 : null;
+    if (span && isJsonObject(span.text)) index = span.end - 1;
   }
   return null;
 }

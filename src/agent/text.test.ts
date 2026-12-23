@@ -111,6 +111,30 @@ describe("verdict text", () => {
     expect(extracted.narrative).toContain("quoted example cause");
   });
 
+  test("does not accept a quoted example verdict that has trailing text", () => {
+    const extracted = extractVerdict(`The format is "${JSON.stringify(VERDICT)} see notes"`);
+    expect(extracted.verdict).toBeNull();
+    expect(extracted.narrative).toContain("see notes");
+  });
+
+  test("keeps a later quoted example hidden after a closed quote that contains a brace", () => {
+    const example = {
+      ...VERDICT,
+      likely_cause: "quoted example cause",
+      summary: "Quoted example summary.",
+    };
+    const extracted = extractVerdict(
+      `The log said "open { now".\nThe example is "${JSON.stringify(example)}".`,
+    );
+    expect(extracted.verdict).toBeNull();
+    expect(extracted.narrative).toContain('The log said "open { now".');
+  });
+
+  test("still extracts a bare verdict that is followed by a quote", () => {
+    const extracted = extractVerdict(`${JSON.stringify(VERDICT)}"`);
+    expect(extracted.verdict).toEqual(VERDICT);
+  });
+
   test("still extracts a verdict when an unmatched quote sits on the same line", () => {
     const extracted = extractVerdict(`The log said "timeout ${JSON.stringify(VERDICT)}`);
     expect(extracted.verdict).toEqual(VERDICT);
