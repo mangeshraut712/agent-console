@@ -17,4 +17,45 @@ describe("redactSecrets", () => {
     expect(out).toContain("hook");
     expect(out).toContain("github");
   });
+
+  it("redacts bearer tokens without eating surrounding text", () => {
+    const out = redactSecrets("upstream denied Bearer super-secret-value retry later");
+    expect(out).not.toContain("super-secret-value");
+    expect(out).toContain("[redacted]");
+    expect(out).toContain("upstream denied");
+    expect(out).toContain("retry later");
+  });
+
+  it("redacts Authorization Basic credentials without eating surrounding text", () => {
+    const out = redactSecrets("Authorization: Basic dXNlcjpwYXNz extra context");
+    expect(out).not.toContain("dXNlcjpwYXNz");
+    expect(out).toContain("[redacted]");
+    expect(out).toContain("Authorization:");
+    expect(out).toContain("extra context");
+  });
+
+  it("redacts password and passwd assignments including quoted values", () => {
+    const passwordEq = redactSecrets("login failed password=hunter2secret retry");
+    expect(passwordEq).not.toContain("hunter2secret");
+    expect(passwordEq).toContain("[redacted]");
+    expect(passwordEq).toContain("login failed");
+    expect(passwordEq).toContain("retry");
+
+    const passwdColon = redactSecrets("db error passwd: xyz done");
+    expect(passwdColon).not.toContain("xyz");
+    expect(passwdColon).toContain("[redacted]");
+    expect(passwdColon).toContain("db error");
+    expect(passwdColon).toContain("done");
+
+    const quoted = redactSecrets('config password="quoted secret" kept');
+    expect(quoted).not.toContain("quoted secret");
+    expect(quoted).toContain("[redacted]");
+    expect(quoted).toContain("config");
+    expect(quoted).toContain("kept");
+  });
+
+  it("leaves plain prose such as basic setup or password policy unchanged", () => {
+    expect(redactSecrets("basic setup")).toBe("basic setup");
+    expect(redactSecrets("password policy")).toBe("password policy");
+  });
 });
