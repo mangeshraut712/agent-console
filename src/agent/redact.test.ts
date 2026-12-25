@@ -96,6 +96,16 @@ describe("redactSecrets", () => {
     expect(basicThenPassword).not.toContain("quoted secret");
     expect(basicThenPassword).toContain("[redacted]");
     expect(basicThenPassword).toContain("retry");
+
+    const bearerPasswordToken = redactSecrets("Bearer password retry");
+    expect(bearerPasswordToken).not.toContain("password");
+    expect(bearerPasswordToken).toContain("[redacted]");
+    expect(bearerPasswordToken).toContain("retry");
+
+    const bearerPasswordPunct = redactSecrets("Bearer password.secret retry");
+    expect(bearerPasswordPunct).not.toContain("password.secret");
+    expect(bearerPasswordPunct).toContain("[redacted]");
+    expect(bearerPasswordPunct).toContain("retry");
   });
 
   it("leaves plain prose such as basic setup or password policy unchanged", () => {
