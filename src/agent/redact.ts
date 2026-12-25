@@ -25,16 +25,18 @@ function consumeQuoted(value: string, start: number, quote: '"' | "'"): number |
       i += i + 1 < value.length ? 2 : 1;
       continue;
     }
-    if (value[i] === quote) return i + 1;
+    if (value[i] === quote) {
+      const next = value[i + 1];
+      // An unescaped inner quote can sit inside a poorly quoted password: "foo"bar"
+      if (next !== undefined && /[A-Za-z0-9]/.test(next)) {
+        i += 1;
+        continue;
+      }
+      return i + 1;
+    }
     i += 1;
   }
   return null;
-}
-
-function isQuotedCloseBoundary(value: string, index: number): boolean {
-  if (index >= value.length) return true;
-  const ch = value[index]!;
-  return ch === '"' || ch === "'" || ch === "," || ch === "}" || ch === "]" || /\s/.test(ch);
 }
 
 function consumeEscapedQuoted(value: string, start: number, quote: '"' | "'"): number | null {
@@ -46,12 +48,7 @@ function consumeEscapedQuoted(value: string, start: number, quote: '"' | "'"): n
       continue;
     }
     if (value[i] === "\\" && i + 1 < value.length) {
-      if (value[i + 1] === quote) {
-        // A plain inner quote is also encoded as \"; only close at a real boundary.
-        if (isQuotedCloseBoundary(value, i + 2)) return i + 2;
-        i += 2;
-        continue;
-      }
+      if (value[i + 1] === quote) return i + 2;
       i += 2;
       continue;
     }
@@ -109,11 +106,39 @@ function redactPasswordAssignments(value: string): string {
   return result + value.slice(lastIndex);
 }
 
-/** Strip credential-shaped fragments before an upstream body is shown or logged. */
-export function redactSecrets(value: string): string {
+function redactPlain(value: string): string {
   let redacted = value;
   for (const pattern of SECRET_PATTERNS) {
     redacted = redacted.replace(pattern, "[redacted]");
   }
   return redactPasswordAssignments(redacted);
+}
+
+function redactJsonValue(value: unknown): unknown {
+  if (typeof value === "string") return redactPlain(value);
+  if (Array.isArray(value)) return value.map(redactJsonValue);
+  if (value !== null && typeof value === "object") {
+    const redacted: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value)) {
+      redacted[key] = redactJsonValue(entry);
+    }
+    return redacted;
+  }
+  return value;
+}
+
+/** Strip credential-shaped fragments before an upstream body is shown or logged. */
+export function redactSecrets(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    try {
+      const parsed: unknown = JSON.parse(value);
+      if (parsed !== null && typeof parsed === "object") {
+        return JSON.stringify(redactJsonValue(parsed));
+      }
+    } catch {
+      // Truncated or invalid JSON still needs plain-text redaction.
+    }
+  }
+  return redactPlain(value);
 }

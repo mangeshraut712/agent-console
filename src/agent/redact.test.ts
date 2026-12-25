@@ -154,6 +154,18 @@ describe("redactSecrets", () => {
     expect(jsonInnerQuote).not.toContain("bar");
     expect(jsonInnerQuote).toContain("[redacted]");
     expect(jsonInnerQuote).toContain("retry");
+
+    const escapedThenPunct = redactSecrets('password=\\"quoted secret\\". retry');
+    expect(escapedThenPunct).not.toContain("quoted");
+    expect(escapedThenPunct).not.toContain("secret");
+    expect(escapedThenPunct).toContain("[redacted]");
+    expect(escapedThenPunct).toContain("retry");
+
+    const escapedThenWord = redactSecrets('password=\\"secret\\"and \\"keepme\\" retry');
+    expect(escapedThenWord).not.toContain("secret");
+    expect(escapedThenWord).toContain("[redacted]");
+    expect(escapedThenWord).toContain("keepme");
+    expect(escapedThenWord).toContain("retry");
   });
 
   it("leaves plain prose such as basic setup or password policy unchanged", () => {
