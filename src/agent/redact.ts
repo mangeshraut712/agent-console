@@ -31,6 +31,12 @@ function consumeQuoted(value: string, start: number, quote: '"' | "'"): number |
   return null;
 }
 
+function isQuotedCloseBoundary(value: string, index: number): boolean {
+  if (index >= value.length) return true;
+  const ch = value[index]!;
+  return ch === '"' || ch === "'" || ch === "," || ch === "}" || ch === "]" || /\s/.test(ch);
+}
+
 function consumeEscapedQuoted(value: string, start: number, quote: '"' | "'"): number | null {
   let i = start + 2;
   while (i < value.length) {
@@ -40,7 +46,12 @@ function consumeEscapedQuoted(value: string, start: number, quote: '"' | "'"): n
       continue;
     }
     if (value[i] === "\\" && i + 1 < value.length) {
-      if (value[i + 1] === quote) return i + 2;
+      if (value[i + 1] === quote) {
+        // A plain inner quote is also encoded as \"; only close at a real boundary.
+        if (isQuotedCloseBoundary(value, i + 2)) return i + 2;
+        i += 2;
+        continue;
+      }
       i += 2;
       continue;
     }

@@ -108,6 +108,54 @@ describe("redactSecrets", () => {
     expect(bearerPasswordPunct).toContain("retry");
   });
 
+  it("redacts Authorization Bearer and Basic tokens that start with password or passwd", () => {
+    const bearerPassword = redactSecrets("Authorization: Bearer password retry");
+    expect(bearerPassword).not.toContain("password");
+    expect(bearerPassword).toContain("[redacted]");
+    expect(bearerPassword).toContain("Authorization:");
+    expect(bearerPassword).toContain("retry");
+
+    const bearerPasswd = redactSecrets("Authorization: Bearer passwd.secret retry");
+    expect(bearerPasswd).not.toContain("passwd.secret");
+    expect(bearerPasswd).toContain("[redacted]");
+    expect(bearerPasswd).toContain("Authorization:");
+    expect(bearerPasswd).toContain("retry");
+
+    const basicPassword = redactSecrets("Authorization: Basic password retry");
+    expect(basicPassword).not.toContain("password");
+    expect(basicPassword).toContain("[redacted]");
+    expect(basicPassword).toContain("Authorization:");
+    expect(basicPassword).toContain("retry");
+
+    const basicPasswd = redactSecrets("Authorization: Basic passwd retry");
+    expect(basicPasswd).not.toContain("passwd");
+    expect(basicPasswd).toContain("[redacted]");
+    expect(basicPasswd).toContain("Authorization:");
+    expect(basicPasswd).toContain("retry");
+  });
+
+  it("redacts quoted passwords that contain escaped quotes without leaking the tail", () => {
+    const doubleQuoted = redactSecrets('login password="abc\\"def" retry');
+    expect(doubleQuoted).not.toContain("abc");
+    expect(doubleQuoted).not.toContain("def");
+    expect(doubleQuoted).toContain("[redacted]");
+    expect(doubleQuoted).toContain("login");
+    expect(doubleQuoted).toContain("retry");
+
+    const singleQuoted = redactSecrets("login password='abc\\'def' retry");
+    expect(singleQuoted).not.toContain("abc");
+    expect(singleQuoted).not.toContain("def");
+    expect(singleQuoted).toContain("[redacted]");
+    expect(singleQuoted).toContain("login");
+    expect(singleQuoted).toContain("retry");
+
+    const jsonInnerQuote = redactSecrets('{"error":"bad password=\\"foo\\"bar\\" retry"}');
+    expect(jsonInnerQuote).not.toContain("foo");
+    expect(jsonInnerQuote).not.toContain("bar");
+    expect(jsonInnerQuote).toContain("[redacted]");
+    expect(jsonInnerQuote).toContain("retry");
+  });
+
   it("leaves plain prose such as basic setup or password policy unchanged", () => {
     expect(redactSecrets("basic setup")).toBe("basic setup");
     expect(redactSecrets("password policy")).toBe("password policy");
