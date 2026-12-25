@@ -76,6 +76,16 @@ describe("redactSecrets", () => {
     expect(escapedInnerQuote).not.toContain("bar");
     expect(escapedInnerQuote).toContain("[redacted]");
     expect(escapedInnerQuote).toContain("retry");
+
+    const passwordThenBearer = redactSecrets("password=Bearer super-secret-value retry");
+    expect(passwordThenBearer).not.toContain("super-secret-value");
+    expect(passwordThenBearer).toContain("[redacted]");
+    expect(passwordThenBearer).toContain("retry");
+
+    const passwordThenBasic = redactSecrets("password=Basic dXNlcjpwYXNz retry");
+    expect(passwordThenBasic).not.toContain("dXNlcjpwYXNz");
+    expect(passwordThenBasic).toContain("[redacted]");
+    expect(passwordThenBasic).toContain("retry");
   });
 
   it("leaves plain prose such as basic setup or password policy unchanged", () => {

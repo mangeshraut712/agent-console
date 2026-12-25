@@ -100,9 +100,9 @@ function redactPasswordAssignments(value: string): string {
 
 /** Strip credential-shaped fragments before an upstream body is shown or logged. */
 export function redactSecrets(value: string): string {
-  let redacted = redactPasswordAssignments(value);
+  let redacted = value;
   for (const pattern of SECRET_PATTERNS) {
     redacted = redacted.replace(pattern, "[redacted]");
   }
-  return redacted;
+  return redactPasswordAssignments(redacted);
 }
