@@ -52,6 +52,12 @@ describe("redactSecrets", () => {
     expect(quoted).toContain("[redacted]");
     expect(quoted).toContain("config");
     expect(quoted).toContain("kept");
+
+    const escaped = redactSecrets('{"error":"login failed password=\\"quoted secret\\" retry"}');
+    expect(escaped).not.toContain("quoted secret");
+    expect(escaped).toContain("[redacted]");
+    expect(escaped).toContain("login failed");
+    expect(escaped).toContain("retry");
   });
 
   it("leaves plain prose such as basic setup or password policy unchanged", () => {
