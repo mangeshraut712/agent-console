@@ -3,7 +3,6 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /\bbasic\s+[A-Za-z0-9+/=]{6,}/gi,
   /\b(?:sk|tvly)-[a-z0-9_-]{6,}\b/gi,
   /\b(?:api[_-]?key|access[_-]?token|secret)\b\s*[:=]\s*\S+/gi,
-  /\b(?:password|passwd)\b\s*[:=]\s*(?:\\"(?:\\.|[^"\\])*?\\"|\\'(?:\\.|[^'\\])*?\\'|"[^"]*"|'[^']*'|\S+)/gi,
   /\bxox[baprs]-[a-z0-9-]{8,}\b/gi,
   /\b(?:sk|rk|pk)_(?:live|test)_[a-z0-9]+\b/gi,
   /\bwhsec_[a-z0-9]+\b/gi,
@@ -11,9 +10,97 @@ const SECRET_PATTERNS: readonly RegExp[] = [
   /\bgithub_pat_[A-Za-z0-9_]{20,}\b/g,
 ];
 
+const PASSWORD_KEY = /\b(?:password|passwd)\b/gi;
+
+function skipWhitespace(value: string, index: number): number {
+  let i = index;
+  while (i < value.length && /\s/.test(value[i]!)) i += 1;
+  return i;
+}
+
+function consumeQuoted(value: string, start: number, quote: '"' | "'"): number | null {
+  let i = start + 1;
+  while (i < value.length) {
+    if (value[i] === "\\") {
+      i += i + 1 < value.length ? 2 : 1;
+      continue;
+    }
+    if (value[i] === quote) return i + 1;
+    i += 1;
+  }
+  return null;
+}
+
+function consumeEscapedQuoted(value: string, start: number, quote: '"' | "'"): number | null {
+  let i = start + 2;
+  while (i < value.length) {
+    // JSON encodes an escaped quote inside the password as \\\".
+    if (value[i] === "\\" && value[i + 1] === "\\" && value[i + 2] === "\\" && value[i + 3] === quote) {
+      i += 4;
+      continue;
+    }
+    if (value[i] === "\\" && i + 1 < value.length) {
+      if (value[i + 1] === quote) return i + 2;
+      i += 2;
+      continue;
+    }
+    i += 1;
+  }
+  return null;
+}
+
+function consumeBareValue(value: string, start: number): number {
+  let i = start;
+  while (i < value.length && !/\s/.test(value[i]!)) i += 1;
+  return i;
+}
+
+function consumePasswordValue(value: string, start: number): number {
+  if (value.startsWith('\\"', start)) {
+    return consumeEscapedQuoted(value, start, '"') ?? consumeBareValue(value, start);
+  }
+  if (value.startsWith("\\'", start)) {
+    return consumeEscapedQuoted(value, start, "'") ?? consumeBareValue(value, start);
+  }
+  if (value[start] === '"') {
+    return consumeQuoted(value, start, '"') ?? consumeBareValue(value, start);
+  }
+  if (value[start] === "'") {
+    return consumeQuoted(value, start, "'") ?? consumeBareValue(value, start);
+  }
+  return consumeBareValue(value, start);
+}
+
+function redactPasswordAssignments(value: string): string {
+  let result = "";
+  let lastIndex = 0;
+  PASSWORD_KEY.lastIndex = 0;
+  let match = PASSWORD_KEY.exec(value);
+  while (match) {
+    const keyStart = match.index;
+    let i = skipWhitespace(value, keyStart + match[0].length);
+    const separator = value[i];
+    if (separator !== "=" && separator !== ":") {
+      match = PASSWORD_KEY.exec(value);
+      continue;
+    }
+    i = skipWhitespace(value, i + 1);
+    const valueEnd = consumePasswordValue(value, i);
+    if (valueEnd <= i) {
+      match = PASSWORD_KEY.exec(value);
+      continue;
+    }
+    result += `${value.slice(lastIndex, keyStart)}[redacted]`;
+    lastIndex = valueEnd;
+    PASSWORD_KEY.lastIndex = valueEnd;
+    match = PASSWORD_KEY.exec(value);
+  }
+  return result + value.slice(lastIndex);
+}
+
 /** Strip credential-shaped fragments before an upstream body is shown or logged. */
 export function redactSecrets(value: string): string {
-  let redacted = value;
+  let redacted = redactPasswordAssignments(value);
   for (const pattern of SECRET_PATTERNS) {
     redacted = redacted.replace(pattern, "[redacted]");
   }

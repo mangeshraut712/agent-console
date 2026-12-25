@@ -64,6 +64,18 @@ describe("redactSecrets", () => {
     expect(escapedNearby).toContain("[redacted]");
     expect(escapedNearby).toContain("later");
     expect(escapedNearby).toContain("keepme");
+
+    const innerQuote = redactSecrets('password="foo\\"bar" retry');
+    expect(innerQuote).not.toContain("foo");
+    expect(innerQuote).not.toContain("bar");
+    expect(innerQuote).toContain("[redacted]");
+    expect(innerQuote).toContain("retry");
+
+    const escapedInnerQuote = redactSecrets('{"error":"password=\\"foo\\\\\\"bar\\" retry"}');
+    expect(escapedInnerQuote).not.toContain("foo");
+    expect(escapedInnerQuote).not.toContain("bar");
+    expect(escapedInnerQuote).toContain("[redacted]");
+    expect(escapedInnerQuote).toContain("retry");
   });
 
   it("leaves plain prose such as basic setup or password policy unchanged", () => {
