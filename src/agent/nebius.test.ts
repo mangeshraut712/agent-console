@@ -89,10 +89,19 @@ describe("Nebius Token Factory client", () => {
       InvalidNebiusBaseUrlError,
     );
     expect(() =>
+      resolveNebiusConfig({ NEBIUS_API_KEY: "k", NEBIUS_BASE_URL: "http://[::ffff:169.254.169.254]/v1" }),
+    ).toThrow(InvalidNebiusBaseUrlError);
+    expect(() =>
+      resolveNebiusConfig({ NEBIUS_API_KEY: "k", NEBIUS_BASE_URL: "http://[fd00:ec2::254]/v1" }),
+    ).toThrow(InvalidNebiusBaseUrlError);
+    expect(() =>
       resolveNebiusConfig({ NEBIUS_API_KEY: "k", NEBIUS_BASE_URL: "https://user:secret@example.com/v1" }),
     ).toThrow(/credentials/);
     expect(() => resolveNebiusConfig({ NEBIUS_API_KEY: "k", NEBIUS_BASE_URL: "file:///etc/passwd" })).toThrow(
       /http or https/,
+    );
+    expect(resolveNebiusConfig({ NEBIUS_API_KEY: "k", NEBIUS_BASE_URL: "http://[::1]/v1" }).baseUrl).toBe(
+      "http://[::1]/v1",
     );
     const httpError = new NebiusHttpError(401, "denied Bearer super-secret-value");
     expect(httpError.message).toContain("401");
