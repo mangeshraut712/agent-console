@@ -1,6 +1,6 @@
 const SECRET_PATTERNS: readonly RegExp[] = [
-  /bearer\s+[a-z0-9._~+\/=-]{6,}/gi,
-  /\bbasic\s+[A-Za-z0-9+/=]{6,}/gi,
+  /bearer\s+(?!(?:password|passwd)\b)[a-z0-9._~+\/=-]{6,}/gi,
+  /\bbasic\s+(?!(?:password|passwd)\b)[A-Za-z0-9+/=]{6,}/gi,
   /\b(?:sk|tvly)-[a-z0-9_-]{6,}\b/gi,
   /\b(?:api[_-]?key|access[_-]?token|secret)\b\s*[:=]\s*\S+/gi,
   /\bxox[baprs]-[a-z0-9-]{8,}\b/gi,
