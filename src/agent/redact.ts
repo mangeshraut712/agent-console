@@ -20,12 +20,14 @@ function skipWhitespace(value: string, index: number): number {
 
 function consumeQuoted(value: string, start: number, quote: '"' | "'"): number | null {
   let i = start + 1;
+  let firstClose: number | null = null;
   while (i < value.length) {
     if (value[i] === "\\") {
       i += i + 1 < value.length ? 2 : 1;
       continue;
     }
     if (value[i] === quote) {
+      if (firstClose === null) firstClose = i + 1;
       const next = value[i + 1];
       // An unescaped inner quote can sit inside a poorly quoted password: "foo"bar"
       if (next !== undefined && /[A-Za-z0-9]/.test(next)) {
@@ -36,11 +38,17 @@ function consumeQuoted(value: string, start: number, quote: '"' | "'"): number |
     }
     i += 1;
   }
-  return null;
+  return firstClose;
 }
 
-function consumeEscapedQuoted(value: string, start: number, quote: '"' | "'"): number | null {
+function consumeEscapedQuoted(
+  value: string,
+  start: number,
+  quote: '"' | "'",
+  allowInnerQuotes: boolean,
+): number | null {
   let i = start + 2;
+  let firstClose: number | null = null;
   while (i < value.length) {
     // JSON encodes an escaped quote inside the password as \\\".
     if (value[i] === "\\" && value[i + 1] === "\\" && value[i + 2] === "\\" && value[i + 3] === quote) {
@@ -48,13 +56,22 @@ function consumeEscapedQuoted(value: string, start: number, quote: '"' | "'"): n
       continue;
     }
     if (value[i] === "\\" && i + 1 < value.length) {
-      if (value[i + 1] === quote) return i + 2;
+      if (value[i + 1] === quote) {
+        if (!allowInnerQuotes) return i + 2;
+        if (firstClose === null) firstClose = i + 2;
+        const next = value[i + 2];
+        if (next !== undefined && /[A-Za-z0-9]/.test(next)) {
+          i += 2;
+          continue;
+        }
+        return i + 2;
+      }
       i += 2;
       continue;
     }
     i += 1;
   }
-  return null;
+  return firstClose;
 }
 
 function consumeBareValue(value: string, start: number): number {
@@ -63,12 +80,12 @@ function consumeBareValue(value: string, start: number): number {
   return i;
 }
 
-function consumePasswordValue(value: string, start: number): number {
+function consumePasswordValue(value: string, start: number, allowInnerQuotes: boolean): number {
   if (value.startsWith('\\"', start)) {
-    return consumeEscapedQuoted(value, start, '"') ?? consumeBareValue(value, start);
+    return consumeEscapedQuoted(value, start, '"', allowInnerQuotes) ?? consumeBareValue(value, start);
   }
   if (value.startsWith("\\'", start)) {
-    return consumeEscapedQuoted(value, start, "'") ?? consumeBareValue(value, start);
+    return consumeEscapedQuoted(value, start, "'", allowInnerQuotes) ?? consumeBareValue(value, start);
   }
   if (value[start] === '"') {
     return consumeQuoted(value, start, '"') ?? consumeBareValue(value, start);
@@ -79,7 +96,7 @@ function consumePasswordValue(value: string, start: number): number {
   return consumeBareValue(value, start);
 }
 
-function redactPasswordAssignments(value: string): string {
+function redactPasswordAssignments(value: string, allowInnerQuotes: boolean): string {
   let result = "";
   let lastIndex = 0;
   PASSWORD_KEY.lastIndex = 0;
@@ -93,7 +110,7 @@ function redactPasswordAssignments(value: string): string {
       continue;
     }
     i = skipWhitespace(value, i + 1);
-    const valueEnd = consumePasswordValue(value, i);
+    const valueEnd = consumePasswordValue(value, i, allowInnerQuotes);
     if (valueEnd <= i) {
       match = PASSWORD_KEY.exec(value);
       continue;
@@ -106,12 +123,12 @@ function redactPasswordAssignments(value: string): string {
   return result + value.slice(lastIndex);
 }
 
-function redactPlain(value: string): string {
+function redactPlain(value: string, allowInnerQuotes = false): string {
   let redacted = value;
   for (const pattern of SECRET_PATTERNS) {
     redacted = redacted.replace(pattern, "[redacted]");
   }
-  return redactPasswordAssignments(redacted);
+  return redactPasswordAssignments(redacted, allowInnerQuotes);
 }
 
 function redactJsonValue(value: unknown): unknown {
@@ -137,7 +154,8 @@ export function redactSecrets(value: string): string {
         return JSON.stringify(redactJsonValue(parsed));
       }
     } catch {
-      // Truncated or invalid JSON still needs plain-text redaction.
+      // Truncated JSON can still contain escaped password tails.
+      return redactPlain(value, true);
     }
   }
   return redactPlain(value);

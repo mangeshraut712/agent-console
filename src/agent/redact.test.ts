@@ -166,6 +166,18 @@ describe("redactSecrets", () => {
     expect(escapedThenWord).toContain("[redacted]");
     expect(escapedThenWord).toContain("keepme");
     expect(escapedThenWord).toContain("retry");
+
+    const gluedQuoted = redactSecrets('password="quoted secret"retry');
+    expect(gluedQuoted).not.toContain("quoted");
+    expect(gluedQuoted).not.toContain("secret");
+    expect(gluedQuoted).toContain("[redacted]");
+    expect(gluedQuoted).toContain("retry");
+
+    const invalidJsonTail = redactSecrets('{"error":"bad password=\\"foo\\"bar\\" retry"');
+    expect(invalidJsonTail).not.toContain("foo");
+    expect(invalidJsonTail).not.toContain("bar");
+    expect(invalidJsonTail).toContain("[redacted]");
+    expect(invalidJsonTail).toContain("retry");
   });
 
   it("leaves plain prose such as basic setup or password policy unchanged", () => {
