@@ -189,7 +189,13 @@ export function TraceTimeline({
         const startIdx = i;
         let combinedText = String(events[i]!.data.text ?? "");
         i++;
-        while (i < events.length && events[i]!.type === "TOKEN") {
+        // A replacement turn can start without a STREAM_END for the previous one.
+        while (
+          i < events.length &&
+          events[i]!.type === "TOKEN" &&
+          events[i]!.data.stream_id === events[startIdx]!.data.stream_id &&
+          events[i]!.seq > events[i - 1]!.seq
+        ) {
           combinedText += String(events[i]!.data.text ?? "");
           i++;
         }
@@ -201,7 +207,7 @@ export function TraceTimeline({
             : 0;
         const streamId = String(batchEvents[0]!.data.stream_id ?? "");
         batches.push({
-          id: streamId ? `batch-${streamId}-${batchEvents[0]!.seq}` : `batch-${batchEvents[0]!.seq}`,
+          id: `batch-${streamId}-${batchEvents[0]!.id}`,
           streamId: streamId || null,
           count,
           durationMs,
@@ -225,11 +231,9 @@ export function TraceTimeline({
     let i = 0;
     while (i < events.length) {
       if (events[i]!.type === "TOKEN") {
-        if (batchIdx < tokenBatches.length) {
-          items.push({ kind: "batch", batch: tokenBatches[batchIdx]! });
-          batchIdx++;
-        }
-        while (i < events.length && events[i]!.type === "TOKEN") i++;
+        const batch = tokenBatches[batchIdx++]!;
+        items.push({ kind: "batch", batch });
+        i += batch.count;
       } else {
         items.push({ kind: "event", event: events[i]! });
         i++;
