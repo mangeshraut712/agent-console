@@ -42,9 +42,9 @@ export function computeDiff(
     const oldV = oldObj[key];
     const newV = newObj[key];
 
-    if (!(key in oldObj)) {
+    if (!Object.hasOwn(oldObj, key)) {
       result.push({ key, type: "added", newValue: newV });
-    } else if (!(key in newObj)) {
+    } else if (!Object.hasOwn(newObj, key)) {
       result.push({ key, type: "removed", oldValue: oldV });
     } else if (!(shallowOnly ? shallowValueEqual(oldV, newV) : deepEqual(oldV, newV))) {
       if (!shallowOnly && isObject(oldV) && isObject(newV)) {
@@ -100,7 +100,7 @@ function deepEqual(a: unknown, b: unknown): boolean {
     const bKeys = Object.keys(b);
     if (aKeys.length !== bKeys.length) return false;
     for (const key of aKeys) {
-      if (!(key in (b as Record<string, unknown>))) return false;
+      if (!Object.hasOwn(b, key)) return false;
       if (!deepEqual((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])) return false;
     }
     return true;

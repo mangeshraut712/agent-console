@@ -18,6 +18,24 @@ describe("computeDiff", () => {
     expect(diff[0]).toMatchObject({ key: "status", type: "removed", oldValue: "active" });
   });
 
+  it("adds a constructor field on the initial snapshot", () => {
+    expect(computeDiff(null, { constructor: "Widget" })).toEqual([
+      { key: "constructor", type: "added", newValue: "Widget" },
+    ]);
+  });
+
+  it("removes a constructor field in a top-level diff", () => {
+    expect(computeDiff({ constructor: "Widget" }, {}, { shallowOnly: true })).toEqual([
+      { key: "constructor", type: "removed", oldValue: "Widget" },
+    ]);
+  });
+
+  it("still compares constructor values present on both snapshots", () => {
+    const snapshot = { constructor: "Widget" };
+    expect(computeDiff(snapshot, { ...snapshot })[0]?.type).toBe("unchanged");
+    expect(computeDiff(snapshot, { constructor: "Panel" })[0]?.type).toBe("changed");
+  });
+
   it("detects changed primitive values", () => {
     const diff = computeDiff({ count: 1 }, { count: 2 });
     expect(diff).toHaveLength(1);
