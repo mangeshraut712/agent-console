@@ -2,14 +2,18 @@ import { describe, test, expect } from "vitest";
 import { selectScript } from "../../../agent-server/src/scripts";
 import { selectDemoScript, toServerMessages } from "../demoScripts";
 
-describe.each([selectDemoScript, selectScript])("%s token boundaries", (select) => {
-  test("does not dispatch a greeting for a word starting with hi", () => {
-    const prompt = "hiển thị Q3";
-    expect(select(prompt).id).toBe("report_summary");
-    expect(select(prompt.normalize("NFD")).id).toBe("report_summary");
-    expect(select("hí".normalize("NFD")).id).toBe("default");
-    expect(select("👋 Hi！").id).toBe("greeting");
-  });
+test.each([
+  ["hiển thị Q3", "report_summary"],
+  ["hiển thị Q3".normalize("NFD"), "report_summary"],
+  ["hí".normalize("NFD"), "default"],
+  ["which ship is high", "default"],
+  ["你好hi世界", "default"],
+  ["👋 Hi！", "greeting"],
+  ["good morning!", "greeting"],
+])("demo and mock agree on %s", (prompt, expected) => {
+  const selected = selectDemoScript(prompt).id;
+  expect(selected).toBe(expected);
+  expect(selectScript(prompt).id).toBe(selected);
 });
 
 describe("selectDemoScript", () => {

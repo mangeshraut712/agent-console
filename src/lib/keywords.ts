@@ -9,6 +9,6 @@ function escapeRegExp(value: string): string {
 export function matchesKeyword(haystack: string, keyword: string): boolean {
   const needle = keyword.trim().toLowerCase();
   if (!needle) return false;
-  const pattern = new RegExp(String.raw`(?:^|[^\p{L}\p{M}\p{N}])${escapeRegExp(needle)}(?:[^\p{L}\p{M}\p{N}]|$)`, "u");
+  const pattern = new RegExp(`(?:^|[^a-z0-9])${escapeRegExp(needle)}(?:[^a-z0-9]|$)`);
   return pattern.test(haystack.toLowerCase());
 }
