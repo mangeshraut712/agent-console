@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useEffect, useState, useMemo, forwardRef } from "react";
+import { previewText } from "@/lib/previewText";
 import type { TraceEvent, TraceEventType } from "@/lib/types";
 
 const EVENT_COLORS: Record<TraceEventType, string> = {
@@ -87,7 +88,7 @@ const TraceRow = forwardRef<
           <span className="traceEventText">{label}</span>
           {detail && (
             <span className={`traceEventDetail ${expanded ? "traceEventDetailExpanded" : ""}`}>
-              {expanded || !hasExpandableDetail ? detail : `${detail.slice(0, 120)}${detail.length > 120 ? "…" : ""}`}
+              {expanded || !hasExpandableDetail ? detail : previewText(detail, 120)}
             </span>
           )}
         </span>
