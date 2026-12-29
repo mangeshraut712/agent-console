@@ -1,3 +1,5 @@
+import { previewText } from "./previewText";
+
 // ─────────────────────────────────────────────────────────────
 // JSON diff engine for context snapshot comparison
 //
@@ -144,7 +146,7 @@ export function formatPreview(val: unknown, budget = 80): string {
   if (val === null) return "null";
   if (val === undefined) return "undefined";
   if (typeof val === "string") {
-    return val.length > budget ? `"${val.slice(0, budget)}…"` : `"${val}"`;
+    return `"${previewText(val, budget)}"`;
   }
   if (typeof val === "number" || typeof val === "boolean" || typeof val === "bigint") return String(val);
   if (Array.isArray(val)) {

@@ -93,6 +93,16 @@ describe("computeDiff", () => {
     expect(diff.find((node) => node.key === "done")).toMatchObject({ type: "added", newValue: true });
   });
 
+  it("keeps emoji intact at standalone and nested preview limits", () => {
+    const prefix = "x".repeat(79);
+    expect(formatPreview(prefix + "🚀!")).toBe(`"${prefix}…"`);
+    expect(formatPreview({ label: "x".repeat(23) + "🚀!" })).toBe(
+      `{label: "${"x".repeat(23)}…"}`,
+    );
+    expect(formatPreview("abc🚀!", 5)).toBe('"abc🚀…"');
+    expect(formatPreview("abc🚀", 5)).toBe('"abc🚀"');
+  });
+
   it("previews large values without dumping them", () => {
     const huge = "x".repeat(200_000);
     expect(formatPreview({ blob: huge })).toBe(`{blob: "${"x".repeat(24)}…"}`);

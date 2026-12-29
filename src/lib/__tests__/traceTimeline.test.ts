@@ -21,6 +21,13 @@ function renderTrace(events: TraceEvent[]) {
 }
 
 describe("TraceTimeline token batches", () => {
+  it("keeps the collapsed token preview well formed at the 120-unit limit", () => {
+    const prefix = "x".repeat(119);
+    const html = renderTrace([token(1, 1, "main", prefix), token(1, 2, "main", "🚀!")]);
+    expect(html).toContain(prefix + "…");
+    expect(renderTrace([token(1, 1, "main", "x".repeat(118) + "🚀!")])).toContain("🚀…");
+  });
+
   it("keeps adjacent tokens from different streams in separate rows", () => {
     const html = renderTrace([token(1, 1, "a", "First"), token(1, 2, "b", "Second")]);
     expect(html).toContain(">First<");
