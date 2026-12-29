@@ -1,5 +1,20 @@
 import { describe, test, expect } from "vitest";
+import { selectScript } from "../../../agent-server/src/scripts";
 import { selectDemoScript, toServerMessages } from "../demoScripts";
+
+test.each([
+  ["hiển thị Q3", "report_summary"],
+  ["hiển thị Q3".normalize("NFD"), "report_summary"],
+  ["hí".normalize("NFD"), "default"],
+  ["which ship is high", "default"],
+  ["你好hi世界", "default"],
+  ["👋 Hi！", "greeting"],
+  ["good morning!", "greeting"],
+])("demo and mock agree on %s", (prompt, expected) => {
+  const selected = selectDemoScript(prompt).id;
+  expect(selected).toBe(expected);
+  expect(selectScript(prompt).id).toBe(selected);
+});
 
 describe("selectDemoScript", () => {
   test("matches greeting triggers", () => {

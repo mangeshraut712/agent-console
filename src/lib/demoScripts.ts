@@ -1,4 +1,4 @@
-import { matchesKeyword } from "./keywords";
+import { matchesScriptTrigger } from "../../agent-server/src/scriptTrigger";
 import type { ServerMessage } from "./types";
 
 export type DemoScriptEvent =
@@ -220,7 +220,7 @@ export function selectDemoScript(userMessage: string): DemoScript {
   for (const script of DEMO_SCRIPTS) {
     if (script.triggers.length === 0) continue;
     for (const trigger of script.triggers) {
-      if (matchesKeyword(haystack, trigger)) {
+      if (matchesScriptTrigger(haystack, trigger)) {
         return script;
       }
     }

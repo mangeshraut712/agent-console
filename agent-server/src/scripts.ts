@@ -1,3 +1,4 @@
+import { matchesScriptTrigger } from "./scriptTrigger.js";
 import { ResponseScript } from "./types.js";
 
 // ─────────────────────────────────────────────────────────────
@@ -635,7 +636,7 @@ export function selectScript(userMessage: string): ResponseScript {
   for (const script of RESPONSE_SCRIPTS) {
     if (script.triggers.length === 0) continue; // skip default
     for (const trigger of script.triggers) {
-      if (matchesKeyword(haystack, trigger)) {
+      if (matchesScriptTrigger(haystack, trigger)) {
         return script;
       }
     }
@@ -645,11 +646,4 @@ export function selectScript(userMessage: string): ResponseScript {
   const defaultScript = RESPONSE_SCRIPTS.find((s) => s.id === "default");
   if (!defaultScript) throw new Error("No default script found");
   return defaultScript;
-}
-
-function matchesKeyword(haystack: string, keyword: string): boolean {
-  const needle = keyword.trim().toLowerCase();
-  if (!needle) return false;
-  const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:[^a-z0-9]|$)`).test(haystack.toLowerCase());
 }
