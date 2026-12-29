@@ -252,7 +252,10 @@ export function TraceTimeline({
     if (item.kind === "batch") {
       return matchesFilter("TOKEN") && matchesSearch(item.batch.combinedText);
     }
-    return matchesFilter(item.event.type) && matchesSearch(eventHaystack(item.event));
+    // A displayed label can contain fields beyond the bounded payload search.
+    return matchesFilter(item.event.type) && (
+      matchesSearch(getEventLabel(item.event)) || matchesSearch(eventHaystack(item.event))
+    );
   });
 
   return (
