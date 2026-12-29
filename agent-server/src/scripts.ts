@@ -651,5 +651,5 @@ function matchesKeyword(haystack: string, keyword: string): boolean {
   const needle = keyword.trim().toLowerCase();
   if (!needle) return false;
   const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?:^|[^a-z0-9])${escaped}(?:[^a-z0-9]|$)`).test(haystack.toLowerCase());
+  return new RegExp(String.raw`(?:^|[^\p{L}\p{M}\p{N}])${escaped}(?:[^\p{L}\p{M}\p{N}]|$)`, "u").test(haystack.toLowerCase());
 }
